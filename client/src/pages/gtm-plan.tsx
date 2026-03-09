@@ -1,0 +1,674 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Fragment, useState } from "react";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  LineChart, Line, Area, AreaChart,
+} from "recharts";
+import {
+  TrendingUp, DollarSign, Users, Target, Rocket, ChevronDown, ChevronUp,
+  Info, ArrowRight, CheckCircle, Clock, Mail, Phone, Linkedin, Globe,
+  Briefcase, UserCheck, UserPlus, Layers, Calendar, Building2, Star,
+  Zap, BarChart3,
+} from "lucide-react";
+
+function FormulaPopover({ formula, children }: { formula: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative inline-block">
+      <button
+        onClick={() => setOpen(!open)}
+        className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+        data-testid="btn-formula-toggle"
+      >
+        {children}
+        <Info className="w-3.5 h-3.5" />
+      </button>
+      {open && (
+        <div className="absolute z-50 top-full left-0 mt-1 p-3 bg-popover border rounded-md shadow-lg text-xs font-mono text-muted-foreground max-w-lg whitespace-pre-wrap" data-testid="formula-popover">
+          {formula}
+          <button onClick={() => setOpen(false)} className="block mt-2 text-primary text-xs">Close</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ScoreBar({ score, maxScore = 100, color = "bg-primary" }: { score: number; maxScore?: number; color?: string }) {
+  const pct = maxScore > 0 ? Math.min((score / maxScore) * 100, 100) : 0;
+  return (
+    <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
+      <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+function formatRevenue(value: number): string {
+  if (!value || value <= 0) return "-";
+  if (value >= 1e12) return `$${(value / 1e12).toFixed(1)}T`;
+  if (value >= 1e9) return `$${(value / 1e9).toFixed(1)}B`;
+  if (value >= 1e6) return `$${(value / 1e6).toFixed(0)}M`;
+  return `$${value.toLocaleString()}`;
+}
+
+const TIER_COLORS: Record<string, { bg: string; border: string; text: string; badge: string; bar: string }> = {
+  Strategic: {
+    bg: "bg-emerald-50 dark:bg-emerald-900/20",
+    border: "border-emerald-200 dark:border-emerald-800",
+    text: "text-emerald-700 dark:text-emerald-300",
+    badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
+    bar: "bg-emerald-500",
+  },
+  Growth: {
+    bg: "bg-blue-50 dark:bg-blue-900/20",
+    border: "border-blue-200 dark:border-blue-800",
+    text: "text-blue-700 dark:text-blue-300",
+    badge: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+    bar: "bg-blue-500",
+  },
+  Nurture: {
+    bg: "bg-amber-50 dark:bg-amber-900/20",
+    border: "border-amber-200 dark:border-amber-800",
+    text: "text-amber-700 dark:text-amber-300",
+    badge: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
+    bar: "bg-amber-500",
+  },
+};
+
+const STEP_ICONS = [Target, Mail, Users, Layers, Briefcase, CheckCircle];
+
+export default function GTMPlan() {
+  const { data, isLoading } = useQuery<any>({ queryKey: ["/api/gtm-plan"] });
+  const [expandedTier, setExpandedTier] = useState<string | null>(null);
+  const [expandedCountry, setExpandedCountry] = useState<string | null>(null);
+  const [activeTrack, setActiveTrack] = useState<"existingCustomer" | "netNew">("existingCustomer");
+
+  if (isLoading) {
+    return (
+      <div className="p-6 space-y-6" data-testid="gtm-plan-loading">
+        <Skeleton className="h-8 w-64" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map(i => (
+            <Card key={i}><CardContent className="p-5"><Skeleton className="h-20 w-full" /></CardContent></Card>
+          ))}
+        </div>
+        <Card><CardContent className="p-5"><Skeleton className="h-64 w-full" /></CardContent></Card>
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  const { tiers, countryPlays, salesEffort, outreachPlaybook, quarterlyWaterfall, roi, summary } = data;
+
+  return (
+    <div className="p-6 space-y-8" data-testid="gtm-plan-page">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-page-title">Go-to-Market Plan</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          How NTT DATA captures the $447.9M influenceable SAP services revenue — account tiering, country plays, sales effort, and outreach playbook
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card data-testid="stat-influenceable">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Influenceable Market</p>
+                <p className="text-2xl font-semibold" data-testid="text-influenceable">${summary.influenceableMarketM}M</p>
+                <p className="text-xs text-muted-foreground mt-1">Total addressable opportunity</p>
+              </div>
+              <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
+                <Globe className="w-5 h-5 text-primary" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card data-testid="stat-pipeline">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Target Pipeline (Y1)</p>
+                <p className="text-2xl font-semibold text-blue-600" data-testid="text-pipeline">${summary.totalPipelineM}M</p>
+                <p className="text-xs text-muted-foreground mt-1">{summary.blendedWinRatePct}% blended win rate</p>
+              </div>
+              <div className="w-10 h-10 rounded-md bg-blue-500/10 flex items-center justify-center shrink-0">
+                <BarChart3 className="w-5 h-5 text-blue-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card data-testid="stat-revenue">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Expected Revenue (Y1)</p>
+                <p className="text-2xl font-semibold text-emerald-600" data-testid="text-expected-revenue">${summary.expectedRevenueY1M}M</p>
+                <p className="text-xs text-muted-foreground mt-1">{roi.marketCaptureTargetPct}% of influenceable</p>
+              </div>
+              <div className="w-10 h-10 rounded-md bg-emerald-500/10 flex items-center justify-center shrink-0">
+                <DollarSign className="w-5 h-5 text-emerald-600" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card data-testid="stat-accounts">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Target Accounts</p>
+                <p className="text-2xl font-semibold" data-testid="text-target-accounts">{summary.totalAccounts}</p>
+                <p className="text-xs text-muted-foreground mt-1">{summary.totalHeadcount} sales team members</p>
+              </div>
+              <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
+                <Target className="w-5 h-5 text-primary" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-2 mb-4">
+          <Layers className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-medium">Account Tiering</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">
+          231 SAP LE prospects segmented into 3 tiers by opportunity score. Each tier has a different sales motion, deal size, and win rate assumption.
+        </p>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {tiers.map((tier: any, i: number) => {
+            const colors = TIER_COLORS[tier.tier] || TIER_COLORS.Nurture;
+            const isExpanded = expandedTier === tier.tier;
+            return (
+              <Card key={tier.tier} className={`${colors.border} border-2`} data-testid={`card-tier-${i}`}>
+                <CardContent className="p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-sm font-bold ${colors.badge}`}>
+                        Tier {i + 1}
+                      </span>
+                      <span className="font-medium">{tier.tier}</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">Score {tier.scoreRange}</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 mb-3">
+                    <div className={`p-2.5 rounded-md ${colors.bg}`}>
+                      <p className="text-[10px] text-muted-foreground">Accounts</p>
+                      <p className={`text-xl font-bold ${colors.text}`} data-testid={`text-tier-count-${i}`}>{tier.count}</p>
+                    </div>
+                    <div className={`p-2.5 rounded-md ${colors.bg}`}>
+                      <p className="text-[10px] text-muted-foreground">Pipeline</p>
+                      <FormulaPopover formula={tier.formula}>
+                        <p className={`text-xl font-bold ${colors.text}`} data-testid={`text-tier-pipeline-${i}`}>${tier.pipelinePotentialM}M</p>
+                      </FormulaPopover>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 text-xs mb-3">
+                    <div className="flex justify-between"><span className="text-muted-foreground">Approach</span><span className="font-medium">{tier.approach}</span></div>
+                    <div className="flex justify-between"><span className="text-muted-foreground">Deal Size</span><span className="font-medium">{tier.dealSizeRange}</span></div>
+                    <div className="flex justify-between"><span className="text-muted-foreground">Sales Cycle</span><span className="font-medium">{tier.cycleMonths} months</span></div>
+                    <div className="flex justify-between"><span className="text-muted-foreground">Avg Score</span><span className="font-medium">{tier.avgScore}</span></div>
+                  </div>
+
+                  <div className="flex gap-2 text-xs mb-3">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted">
+                      <UserCheck className="w-3 h-3" />{tier.existingCustomers} existing
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted">
+                      <UserPlus className="w-3 h-3" />{tier.netNew} net new
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted">
+                      <ArrowRight className="w-3 h-3" />{tier.migrationTargets} migration
+                    </span>
+                  </div>
+
+                  <p className="text-[10px] text-muted-foreground mb-3">{tier.motion}</p>
+
+                  <button
+                    onClick={() => setExpandedTier(isExpanded ? null : tier.tier)}
+                    className="text-xs text-primary flex items-center gap-1 hover:underline"
+                    data-testid={`btn-expand-tier-${i}`}
+                  >
+                    {isExpanded ? "Hide" : "Show"} top accounts & details
+                    {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  </button>
+
+                  {isExpanded && (
+                    <div className="mt-3 pt-3 border-t space-y-3" data-testid={`detail-tier-${i}`}>
+                      <div>
+                        <p className="text-xs font-medium mb-1">Top Accounts</p>
+                        <div className="space-y-1">
+                          {tier.topAccounts.map((acc: any, j: number) => (
+                            <div key={j} className="flex items-center justify-between text-xs py-1 border-b border-dashed last:border-0">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-medium truncate max-w-[140px]">{acc.name}</span>
+                                <span className="text-muted-foreground text-[10px] shrink-0">{acc.country}</span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="text-[10px] text-muted-foreground">{acc.industry}</span>
+                                <span className="font-bold">{acc.score}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium mb-1">Top Industries</p>
+                        <div className="flex flex-wrap gap-1">
+                          {tier.topIndustries.map((ind: any) => (
+                            <span key={ind.name} className="text-[10px] px-1.5 py-0.5 rounded bg-muted">{ind.name} ({ind.count})</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium mb-1">Country Split</p>
+                        <div className="flex flex-wrap gap-1">
+                          {tier.countryBreakdown.map((cb: any) => (
+                            <span key={cb.country} className="text-[10px] px-1.5 py-0.5 rounded bg-muted">{cb.country} ({cb.count})</span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        <Card className="mt-4" data-testid="card-tier-summary">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-6 flex-wrap">
+              {tiers.map((tier: any, i: number) => {
+                const colors = TIER_COLORS[tier.tier] || TIER_COLORS.Nurture;
+                const pct = Math.round(tier.count / summary.totalAccounts * 100);
+                return (
+                  <div key={tier.tier} className="flex items-center gap-2">
+                    <div className={`w-3 h-3 rounded-sm ${colors.bar}`} />
+                    <span className="text-xs">{tier.tier}: {tier.count} ({pct}%)</span>
+                    <span className="text-xs font-bold">${tier.pipelinePotentialM}M</span>
+                  </div>
+                );
+              })}
+              <div className="ml-auto text-xs text-muted-foreground">
+                Total: {summary.totalAccounts} accounts → ${summary.totalPipelineM}M pipeline
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-2 mb-4">
+          <Globe className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-medium">Country GTM Plays</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">
+          Each country gets a tailored go-to-market play based on its prospect mix, existing customer base, and AMS footprint.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {countryPlays.map((cp: any, i: number) => {
+            const isExpanded = expandedCountry === cp.country;
+            return (
+              <Card key={cp.country} data-testid={`card-country-play-${i}`}>
+                <CardContent className="p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <h3 className="font-medium flex items-center gap-2" data-testid={`text-country-name-${i}`}>
+                        {cp.country}
+                        <Badge variant="outline" className="text-[10px]">{cp.playName}</Badge>
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">{cp.leadOffering}</p>
+                    </div>
+                    <FormulaPopover formula={cp.formula}>
+                      <span className="text-lg font-bold text-emerald-600" data-testid={`text-country-pipeline-${i}`}>${cp.pipelineM}M</span>
+                    </FormulaPopover>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 mb-3 text-center">
+                    <div className="p-2 rounded bg-muted/50">
+                      <p className="text-[10px] text-muted-foreground">Accounts</p>
+                      <p className="text-sm font-bold">{cp.totalAccounts}</p>
+                    </div>
+                    <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-900/20">
+                      <p className="text-[10px] text-muted-foreground">Tier 1</p>
+                      <p className="text-sm font-bold text-emerald-600">{cp.tier1Count}</p>
+                    </div>
+                    <div className="p-2 rounded bg-blue-50 dark:bg-blue-900/20">
+                      <p className="text-[10px] text-muted-foreground">Tier 2</p>
+                      <p className="text-sm font-bold text-blue-600">{cp.tier2Count}</p>
+                    </div>
+                    <div className="p-2 rounded bg-amber-50 dark:bg-amber-900/20">
+                      <p className="text-[10px] text-muted-foreground">Tier 3</p>
+                      <p className="text-sm font-bold text-amber-600">{cp.tier3Count}</p>
+                    </div>
+                  </div>
+
+                  <div className="mb-3">
+                    <p className="text-[10px] font-medium text-muted-foreground mb-1">Quarterly Pipeline Targets</p>
+                    <div className="grid grid-cols-4 gap-1">
+                      {["q1", "q2", "q3", "q4"].map((q, qi) => (
+                        <div key={q} className="text-center">
+                          <p className="text-[10px] text-muted-foreground">Q{qi + 1}</p>
+                          <p className="text-xs font-bold">${cp.quarterlyTargets[q]}M</p>
+                          <ScoreBar score={cp.quarterlyTargets[q]} maxScore={cp.pipelineM * 0.35} color="bg-primary" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 text-xs text-muted-foreground mb-3">
+                    <div className="flex justify-between"><span>Migration Targets</span><span className="font-medium text-foreground">{cp.migrationTargets}</span></div>
+                    <div className="flex justify-between"><span>Existing Customers</span><span className="font-medium text-foreground">{cp.existingCustomers}</span></div>
+                    <div className="flex justify-between"><span>AMS Accounts</span><span className="font-medium text-foreground">{cp.amsAccounts}</span></div>
+                    <div className="flex justify-between"><span>Expected Revenue</span><span className="font-medium text-emerald-600">${cp.expectedRevenueM}M</span></div>
+                  </div>
+
+                  <button
+                    onClick={() => setExpandedCountry(isExpanded ? null : cp.country)}
+                    className="text-xs text-primary flex items-center gap-1 hover:underline"
+                    data-testid={`btn-expand-country-${i}`}
+                  >
+                    {isExpanded ? "Hide" : "Show"} priority targets & play details
+                    {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  </button>
+
+                  {isExpanded && (
+                    <div className="mt-3 pt-3 border-t space-y-2" data-testid={`detail-country-${i}`}>
+                      <div>
+                        <p className="text-xs font-medium mb-1">Sales Motion</p>
+                        <p className="text-xs text-muted-foreground">{cp.primaryMotion}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium mb-1">Priority Targets</p>
+                        <div className="space-y-1">
+                          {cp.topTargets.map((t: any, j: number) => (
+                            <div key={j} className="flex items-center justify-between text-xs py-1 border-b border-dashed last:border-0">
+                              <span className="font-medium truncate max-w-[160px]">{t.name}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] text-muted-foreground">{t.industry}</span>
+                                <Badge variant={t.relationship === "Existing Customer" ? "default" : "outline"} className="text-[10px] h-4">
+                                  {t.relationship === "Existing Customer" ? "Customer" : "New"}
+                                </Badge>
+                                <span className="font-bold">{t.score}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-2 mb-4">
+          <Users className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-medium">Sales Effort Model</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">
+          Resource planning based on account tiering. Ratios: 1 AE per 8 strategic accounts, 1 per 15 growth; 1 SA per 10 strategic, 1 per 25 other; 1 BDR per 20-30 accounts.
+        </p>
+
+        <Card data-testid="card-sales-effort">
+          <ScrollArea className="w-full">
+            <CardContent className="p-0">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-3 font-medium text-muted-foreground">Role</th>
+                    <th className="text-center p-3 font-medium text-muted-foreground">Headcount</th>
+                    <th className="text-center p-3 font-medium text-muted-foreground">Avg Cost</th>
+                    <th className="text-center p-3 font-medium text-muted-foreground">Total Cost</th>
+                    <th className="text-left p-3 font-medium text-muted-foreground">Rationale</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {salesEffort.roles.map((role: any, i: number) => (
+                    <tr key={role.role} className="border-b" data-testid={`row-role-${i}`}>
+                      <td className="p-3 font-medium">{role.role}</td>
+                      <td className="p-3 text-center font-bold text-primary">{role.count}</td>
+                      <td className="p-3 text-center">${role.avgCostK}K</td>
+                      <td className="p-3 text-center font-medium">${role.totalCostK}K</td>
+                      <td className="p-3 text-xs text-muted-foreground max-w-xs">{role.rationale}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-muted/30 font-medium">
+                    <td className="p-3">Total</td>
+                    <td className="p-3 text-center font-bold text-primary">{salesEffort.totalHeadcount}</td>
+                    <td className="p-3 text-center">-</td>
+                    <td className="p-3 text-center">
+                      <FormulaPopover formula={salesEffort.formula}>
+                        <span className="font-bold">${salesEffort.totalInvestmentK}K</span>
+                      </FormulaPopover>
+                    </td>
+                    <td className="p-3 text-xs text-muted-foreground">Revenue per AE: ${salesEffort.revenuePerAEM}M</td>
+                  </tr>
+                </tbody>
+              </table>
+            </CardContent>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </Card>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-2 mb-4">
+          <Mail className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-medium">Customer Outreach Playbook</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">
+          Step-by-step outreach sequences for existing customers (expand wallet share) and net new names (acquire new logos).
+        </p>
+
+        <div className="flex gap-2 mb-4">
+          <button
+            onClick={() => setActiveTrack("existingCustomer")}
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTrack === "existingCustomer" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+            data-testid="btn-track-expand"
+          >
+            <UserCheck className="w-4 h-4 inline mr-1.5" />
+            Expand ({outreachPlaybook.existingCustomer.targetCount} accounts)
+          </button>
+          <button
+            onClick={() => setActiveTrack("netNew")}
+            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${activeTrack === "netNew" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+            data-testid="btn-track-acquire"
+          >
+            <UserPlus className="w-4 h-4 inline mr-1.5" />
+            Acquire ({outreachPlaybook.netNew.targetCount} accounts)
+          </button>
+        </div>
+
+        <Card data-testid="card-outreach-playbook">
+          <CardContent className="p-5">
+            <h3 className="text-sm font-medium mb-4">{outreachPlaybook[activeTrack].label}</h3>
+            <div className="space-y-0">
+              {outreachPlaybook[activeTrack].steps.map((step: any, i: number) => {
+                const StepIcon = STEP_ICONS[i] || CheckCircle;
+                const isLast = i === outreachPlaybook[activeTrack].steps.length - 1;
+                return (
+                  <div key={step.step} className="flex gap-4" data-testid={`step-${activeTrack}-${i}`}>
+                    <div className="flex flex-col items-center">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                        <StepIcon className="w-4 h-4 text-primary" />
+                      </div>
+                      {!isLast && <div className="w-0.5 h-full bg-border min-h-[40px]" />}
+                    </div>
+                    <div className={`pb-6 flex-1 ${isLast ? "" : ""}`}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium">Step {step.step}: {step.name}</span>
+                        <Badge variant="outline" className="text-[10px]">{step.week}</Badge>
+                        <Badge variant="secondary" className="text-[10px]">{step.channel}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">{step.action}</p>
+                      <div className="flex items-center gap-3 mt-1.5 text-[10px] text-muted-foreground">
+                        <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{step.duration}</span>
+                        <span className="flex items-center gap-1"><Users className="w-3 h-3" />{step.owner}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-2 mb-4">
+          <Calendar className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-medium">Quarterly Pipeline Waterfall</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mb-4">
+          FY26 pipeline generation and revenue conversion by quarter. Win rates improve in H2 as market presence grows and ECC deadline urgency increases.
+        </p>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card data-testid="chart-quarterly-pipeline">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-medium">Pipeline & Revenue Build</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={quarterlyWaterfall}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                    <XAxis dataKey="quarter" tick={{ fontSize: 11 }} className="fill-muted-foreground" />
+                    <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" tickFormatter={(v: number) => `$${v}M`} />
+                    <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }} formatter={(value: number) => [`$${value}M`, ""]} />
+                    <Bar dataKey="pipelineTargetM" name="Pipeline Generated" fill="hsl(211, 100%, 45%)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="expectedCloseM" name="Expected Revenue" fill="hsl(150, 60%, 40%)" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="chart-cumulative-revenue">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-medium">Cumulative Revenue</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={quarterlyWaterfall}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                    <XAxis dataKey="quarter" tick={{ fontSize: 11 }} className="fill-muted-foreground" />
+                    <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" tickFormatter={(v: number) => `$${v}M`} />
+                    <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }} formatter={(value: number) => [`$${value}M`, ""]} />
+                    <Area type="monotone" dataKey="cumulativeRevenueM" name="Cumulative Revenue" stroke="hsl(150, 60%, 40%)" fill="hsl(150, 60%, 40%)" fillOpacity={0.2} />
+                    <Area type="monotone" dataKey="cumulativePipelineM" name="Cumulative Pipeline" stroke="hsl(211, 100%, 45%)" fill="hsl(211, 100%, 45%)" fillOpacity={0.1} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mt-4">
+          {quarterlyWaterfall.map((q: any, i: number) => (
+            <Card key={q.quarter} data-testid={`card-quarter-${i}`}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium">{q.quarter}</span>
+                  <Badge variant="outline" className="text-[10px]">{q.focus}</Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mb-2 text-center">
+                  <div className="p-1.5 rounded bg-blue-50 dark:bg-blue-900/20">
+                    <p className="text-[10px] text-muted-foreground">Pipeline</p>
+                    <p className="text-sm font-bold text-blue-600">${q.pipelineTargetM}M</p>
+                  </div>
+                  <div className="p-1.5 rounded bg-emerald-50 dark:bg-emerald-900/20">
+                    <p className="text-[10px] text-muted-foreground">Revenue</p>
+                    <p className="text-sm font-bold text-emerald-600">${q.expectedCloseM}M</p>
+                  </div>
+                </div>
+                <div className="space-y-0.5">
+                  {q.keyActivities.map((act: string, j: number) => (
+                    <div key={j} className="flex items-start gap-1.5 text-[10px] text-muted-foreground">
+                      <CheckCircle className="w-3 h-3 text-primary shrink-0 mt-0.5" />
+                      <span>{act}</span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center gap-2 mb-4">
+          <TrendingUp className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-medium">Investment vs Return</h2>
+        </div>
+
+        <Card data-testid="card-roi">
+          <CardContent className="p-5">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 text-center mb-4">
+              <div className="p-3 rounded-md bg-muted/50">
+                <p className="text-xs text-muted-foreground">GTM Investment</p>
+                <p className="text-xl font-bold" data-testid="text-investment">${roi.totalInvestmentK}K</p>
+                <p className="text-[10px] text-muted-foreground">{salesEffort.totalHeadcount} headcount</p>
+              </div>
+              <div className="p-3 rounded-md bg-blue-50 dark:bg-blue-900/20">
+                <p className="text-xs text-muted-foreground">Total Pipeline</p>
+                <p className="text-xl font-bold text-blue-600" data-testid="text-total-pipeline">${roi.totalPipelineM}M</p>
+                <p className="text-[10px] text-muted-foreground">{summary.totalAccounts} accounts</p>
+              </div>
+              <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-900/20">
+                <p className="text-xs text-muted-foreground">Expected Revenue Y1</p>
+                <p className="text-xl font-bold text-emerald-600" data-testid="text-roi-revenue">${roi.expectedRevenueY1M}M</p>
+                <p className="text-[10px] text-muted-foreground">{summary.blendedWinRatePct}% win rate</p>
+              </div>
+              <div className="p-3 rounded-md bg-primary/5">
+                <p className="text-xs text-muted-foreground">ROI</p>
+                <p className="text-xl font-bold text-primary" data-testid="text-roi-pct">{roi.roiPct}%</p>
+                <p className="text-[10px] text-muted-foreground">Year 1 return</p>
+              </div>
+              <div className="p-3 rounded-md bg-muted/50">
+                <p className="text-xs text-muted-foreground">Pipeline:Investment</p>
+                <p className="text-xl font-bold">{roi.pipelineToInvestmentRatio}x</p>
+                <p className="text-[10px] text-muted-foreground">Ratio</p>
+              </div>
+              <div className="p-3 rounded-md bg-muted/50">
+                <p className="text-xs text-muted-foreground">Revenue/Head</p>
+                <p className="text-xl font-bold">${roi.revenuePerHeadK}K</p>
+                <p className="text-[10px] text-muted-foreground">Per team member</p>
+              </div>
+              <div className="p-3 rounded-md bg-muted/50">
+                <p className="text-xs text-muted-foreground">Market Capture</p>
+                <p className="text-xl font-bold">{roi.marketCaptureTargetPct}%</p>
+                <p className="text-[10px] text-muted-foreground">Of $447.9M influenceable</p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center">
+              <FormulaPopover formula={roi.formula}>
+                <span className="text-xs text-muted-foreground">View full ROI formula</span>
+              </FormulaPopover>
+            </div>
+
+            <p className="text-[10px] text-muted-foreground text-center mt-3">
+              Source: {data.metadata.dataSource}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

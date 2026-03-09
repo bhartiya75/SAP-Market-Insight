@@ -14,6 +14,7 @@ import Prospects from "@/pages/prospects";
 import MarketAnalysis from "@/pages/market-analysis";
 import Opportunities from "@/pages/opportunities";
 import ABMTargeting from "@/pages/abm-targeting";
+import GTMPlan from "@/pages/gtm-plan";
 
 function Router() {
   return (
@@ -24,6 +25,7 @@ function Router() {
       <Route path="/ams-customers" component={AMSCustomers} />
       <Route path="/prospects" component={Prospects} />
       <Route path="/market-analysis" component={MarketAnalysis} />
+      <Route path="/gtm-plan" component={GTMPlan} />
       <Route path="/opportunities" component={Opportunities} />
       <Route path="/abm-targeting" component={ABMTargeting} />
       <Route component={NotFound} />

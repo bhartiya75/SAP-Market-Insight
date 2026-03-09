@@ -12,7 +12,7 @@ import {
   SidebarFooter,
 } from "@/components/ui/sidebar";
 import {
-  LayoutDashboard, Shield, Building2, Users, BarChart3, Target, Crosshair, Server,
+  LayoutDashboard, Shield, Building2, Users, BarChart3, Target, Crosshair, Server, Rocket,
 } from "lucide-react";
 
 const pipelineItems = [
@@ -22,6 +22,7 @@ const pipelineItems = [
   { title: "AMS Install Base", url: "/ams-customers", icon: Server },
   { title: "SAP Prospects", url: "/prospects", icon: Building2 },
   { title: "SAP Market Analysis", url: "/market-analysis", icon: BarChart3 },
+  { title: "GTM Plan", url: "/gtm-plan", icon: Rocket },
   { title: "Opportunities", url: "/opportunities", icon: Target },
   { title: "ABM Targeting", url: "/abm-targeting", icon: Crosshair },
 ];

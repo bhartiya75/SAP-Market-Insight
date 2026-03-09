@@ -628,6 +628,335 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/gtm-plan", (_req, res) => {
+    try {
+      const prospects = getProspects();
+      const customers = getCustomers();
+      const ams = getAMSCustomers();
+
+      const scoredProspects = prospects.map(p => {
+        let score = 0;
+        if (p.migrationTarget === "Migration Target") score += 40;
+        if (p.migrationTarget === "Managed Services Potential") score += 25;
+        if (p.sapInstallBase === "Yes") score += 20;
+        if (p.nttCustomer === "Existing Customer") score += 15;
+        if (p.revenue > 10e9) score += 10;
+        else if (p.revenue > 1e9) score += 5;
+        return { ...p, score };
+      });
+
+      const tier1 = scoredProspects.filter(p => p.score >= 60);
+      const tier2 = scoredProspects.filter(p => p.score >= 40 && p.score < 60);
+      const tier3 = scoredProspects.filter(p => p.score < 40);
+
+      function tierStats(tierProspects: typeof scoredProspects, tierName: string, dealSizeMin: number, dealSizeMax: number, cycleMonths: number) {
+        const avgScore = tierProspects.length > 0 ? Math.round(tierProspects.reduce((s, p) => s + p.score, 0) / tierProspects.length) : 0;
+        const industries = new Map<string, number>();
+        const countries = new Map<string, number>();
+        tierProspects.forEach(p => {
+          const ind = p.broaderIndustry || p.industry;
+          industries.set(ind, (industries.get(ind) || 0) + 1);
+          countries.set(p.country, (countries.get(p.country) || 0) + 1);
+        });
+        const topIndustries = Array.from(industries.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, count]) => ({ name, count }));
+        const countryBreakdown = Array.from(countries.entries()).sort((a, b) => b[1] - a[1]).map(([country, count]) => ({ country, count }));
+        const existingCustomers = tierProspects.filter(p => p.nttCustomer === "Existing Customer").length;
+        const netNew = tierProspects.filter(p => p.nttCustomer === "Net New Name").length;
+        const migrationTargets = tierProspects.filter(p => p.migrationTarget === "Migration Target").length;
+        const avgDealSize = (dealSizeMin + dealSizeMax) / 2;
+        const topAccounts = tierProspects.sort((a, b) => b.score - a.score || b.revenue - a.revenue).slice(0, 8).map(p => ({
+          name: p.accountName,
+          country: p.country,
+          industry: p.broaderIndustry || p.industry,
+          score: p.score,
+          revenue: p.revenue,
+          relationship: p.nttCustomer,
+          migration: p.migrationTarget,
+        }));
+
+        return {
+          tier: tierName,
+          count: tierProspects.length,
+          avgScore,
+          scoreRange: tierName === "Strategic" ? "60-100" : tierName === "Growth" ? "40-59" : "0-39",
+          existingCustomers,
+          netNew,
+          migrationTargets,
+          topIndustries,
+          countryBreakdown,
+          topAccounts,
+          dealSizeRange: `$${(dealSizeMin / 1000).toFixed(0)}K-$${dealSizeMax >= 1e6 ? (dealSizeMax / 1e6).toFixed(0) + "M" : (dealSizeMax / 1000).toFixed(0) + "K"}`,
+          avgDealSizeK: avgDealSize / 1000,
+          cycleMonths,
+          pipelinePotentialM: Math.round(tierProspects.length * avgDealSize / 1e6 * 10) / 10,
+          formula: `Pipeline = ${tierProspects.length} accounts × $${(avgDealSize / 1000).toFixed(0)}K avg deal = $${(tierProspects.length * avgDealSize / 1e6).toFixed(1)}M`,
+        };
+      }
+
+      const tierData = [
+        {
+          ...tierStats(tier1, "Strategic", 500000, 2000000, 9),
+          approach: "High-Touch Direct Sales",
+          motion: "Executive-led engagement with dedicated account teams. CxO-level relationships, custom solution workshops, multi-year transformation roadmaps.",
+          winRatePct: 35,
+          channels: ["Direct Sales", "Executive Briefings", "SAP Co-Sell", "Customer Success"],
+        },
+        {
+          ...tierStats(tier2, "Growth", 200000, 500000, 6),
+          approach: "Blended Direct + Partner",
+          motion: "Solution-led approach combining direct account management with SAP partner ecosystem. Focused on specific use cases (migration, cloud, AMS).",
+          winRatePct: 25,
+          channels: ["Direct Sales", "SAP Partner Events", "Industry Webinars", "Digital Outreach"],
+        },
+        {
+          ...tierStats(tier3, "Nurture", 50000, 200000, 4),
+          approach: "Digital & Event-Led",
+          motion: "Scalable digital engagement through content marketing, SAP community events, and automated nurture sequences. Convert to Growth tier over time.",
+          winRatePct: 15,
+          channels: ["Digital Marketing", "SAP Events", "Content Syndication", "Partner Referrals"],
+        },
+      ];
+
+      const totalPipeline = tierData.reduce((s, t) => s + t.pipelinePotentialM, 0);
+      const weightedWinRate = tierData.reduce((s, t) => s + (t.pipelinePotentialM * t.winRatePct / 100), 0);
+      const expectedRevenueY1 = Math.round(weightedWinRate * 10) / 10;
+
+      const countryMarketData: Record<string, { marketSizeM: number; cagr: number }> = {
+        "Singapore": { marketSizeM: 493, cagr: 9.5 },
+        "Malaysia": { marketSizeM: 350, cagr: 10.0 },
+        "Indonesia": { marketSizeM: 575, cagr: 11.0 },
+        "Australia/NZ": { marketSizeM: 1200, cagr: 8.2 },
+      };
+
+      const countryGTMPlays = ["Singapore", "Malaysia", "Indonesia", "Australia/NZ"].map(country => {
+        const countryProspects = scoredProspects.filter(p => p.country === country);
+        const t1 = countryProspects.filter(p => p.score >= 60);
+        const t2 = countryProspects.filter(p => p.score >= 40 && p.score < 60);
+        const t3 = countryProspects.filter(p => p.score < 40);
+        const migCount = countryProspects.filter(p => p.migrationTarget === "Migration Target").length;
+        const nttCust = countryProspects.filter(p => p.nttCustomer === "Existing Customer").length;
+        const amsInCountry = ams.filter(a => {
+          const c = a.country === "BU Malaysia" ? "Malaysia" : a.country;
+          return c === country || (country === "Australia/NZ" && c === "Australia");
+        });
+
+        const market = countryMarketData[country] || { marketSizeM: 500, cagr: 9 };
+
+        const totalAccounts = countryProspects.length;
+        const avgDeal = (t1.length * 1250000 + t2.length * 350000 + t3.length * 125000) / Math.max(totalAccounts, 1);
+        const countryPipeline = Math.round(totalAccounts * avgDeal / 1e6 * 10) / 10;
+        const countryExpectedRev = Math.round(countryPipeline * 0.25 * 10) / 10;
+
+        const q1Pipeline = Math.round(countryPipeline * 0.15 * 10) / 10;
+        const q2Pipeline = Math.round(countryPipeline * 0.25 * 10) / 10;
+        const q3Pipeline = Math.round(countryPipeline * 0.30 * 10) / 10;
+        const q4Pipeline = Math.round(countryPipeline * 0.30 * 10) / 10;
+
+        let playName: string, leadOffering: string, primaryMotion: string;
+        if (migCount / Math.max(totalAccounts, 1) > 0.7) {
+          playName = "ECC Migration Blitz";
+          leadOffering = "S/4HANA Migration & RISE with SAP";
+          primaryMotion = "Migration urgency-led — ECC end-of-support countdown, migration assessment workshops, quick-start packages";
+        } else if (nttCust / Math.max(totalAccounts, 1) > 0.4) {
+          playName = "Customer Expansion Drive";
+          leadOffering = "Cross-sell AMS, Analytics & Cloud";
+          primaryMotion = "Existing relationship leverage — expand wallet share through AMS upsell, analytics add-ons, cloud migration";
+        } else if (amsInCountry.length > 30) {
+          playName = "AMS-to-Transform Play";
+          leadOffering = "AMS Optimization + S/4HANA Roadmap";
+          primaryMotion = "AMS base activation — transform managed services relationships into transformation deals";
+        } else {
+          playName = "Market Penetration";
+          leadOffering = "S/4HANA Migration & Cloud ERP";
+          primaryMotion = "New logo acquisition — SAP event presence, digital campaigns, partner referral activation";
+        }
+
+        const topTargets = countryProspects.sort((a, b) => b.score - a.score || b.revenue - a.revenue).slice(0, 5).map(p => ({
+          name: p.accountName,
+          score: p.score,
+          industry: p.broaderIndustry || p.industry,
+          relationship: p.nttCustomer,
+          migration: p.migrationTarget,
+        }));
+
+        return {
+          country,
+          playName,
+          leadOffering,
+          primaryMotion,
+          totalAccounts,
+          tier1Count: t1.length,
+          tier2Count: t2.length,
+          tier3Count: t3.length,
+          migrationTargets: migCount,
+          existingCustomers: nttCust,
+          amsAccounts: amsInCountry.length,
+          pipelineM: countryPipeline,
+          expectedRevenueM: countryExpectedRev,
+          quarterlyTargets: { q1: q1Pipeline, q2: q2Pipeline, q3: q3Pipeline, q4: q4Pipeline },
+          topTargets,
+          formula: `Pipeline = (T1[${t1.length}]×$1.25M + T2[${t2.length}]×$350K + T3[${t3.length}]×$125K) = $${countryPipeline}M → expected rev $${countryExpectedRev}M (25% win rate)`,
+        };
+      }).sort((a, b) => b.pipelineM - a.pipelineM);
+
+      const totalAccounts = scoredProspects.length;
+      const aesNeeded = Math.ceil(tier1.length / 8) + Math.ceil(tier2.length / 15);
+      const sasNeeded = Math.ceil(tier1.length / 10) + Math.ceil((tier2.length + tier3.length) / 25);
+      const bdrsNeeded = Math.ceil(tier3.length / 30) + Math.ceil(tier2.length / 20);
+      const avgCostPerAE = 180000;
+      const avgCostPerSA = 160000;
+      const avgCostPerBDR = 90000;
+      const totalHeadcount = aesNeeded + sasNeeded + bdrsNeeded;
+      const totalInvestment = (aesNeeded * avgCostPerAE) + (sasNeeded * avgCostPerSA) + (bdrsNeeded * avgCostPerBDR);
+      const revenuePerAE = aesNeeded > 0 ? Math.round(expectedRevenueY1 / aesNeeded * 100) / 100 : 0;
+
+      const salesEffort = {
+        roles: [
+          {
+            role: "Account Executives",
+            count: aesNeeded,
+            rationale: `Tier 1: 1 AE per 8 strategic accounts (${Math.ceil(tier1.length / 8)}), Tier 2: 1 AE per 15 growth accounts (${Math.ceil(tier2.length / 15)})`,
+            avgCostK: avgCostPerAE / 1000,
+            totalCostK: (aesNeeded * avgCostPerAE) / 1000,
+          },
+          {
+            role: "Solution Architects",
+            count: sasNeeded,
+            rationale: `Tier 1: 1 SA per 10 accounts (${Math.ceil(tier1.length / 10)}), Tier 2+3: 1 SA per 25 accounts (${Math.ceil((tier2.length + tier3.length) / 25)})`,
+            avgCostK: avgCostPerSA / 1000,
+            totalCostK: (sasNeeded * avgCostPerSA) / 1000,
+          },
+          {
+            role: "Business Dev Reps",
+            count: bdrsNeeded,
+            rationale: `Tier 3: 1 BDR per 30 nurture accounts (${Math.ceil(tier3.length / 30)}), Tier 2: 1 BDR per 20 accounts (${Math.ceil(tier2.length / 20)})`,
+            avgCostK: avgCostPerBDR / 1000,
+            totalCostK: (bdrsNeeded * avgCostPerBDR) / 1000,
+          },
+        ],
+        totalHeadcount,
+        totalInvestmentK: totalInvestment / 1000,
+        revenuePerAEM: revenuePerAE,
+        formula: `Investment = (${aesNeeded} AE × $${avgCostPerAE / 1000}K) + (${sasNeeded} SA × $${avgCostPerSA / 1000}K) + (${bdrsNeeded} BDR × $${avgCostPerBDR / 1000}K) = $${(totalInvestment / 1000).toFixed(0)}K`,
+      };
+
+      const outreachPlaybook = {
+        existingCustomer: {
+          label: "Expand Track (Existing Customers)",
+          targetCount: scoredProspects.filter(p => p.nttCustomer === "Existing Customer").length,
+          steps: [
+            { step: 1, name: "Account Health Review", week: "Week 1", duration: "3 days", channel: "Internal", action: "Review AMS contract status, current services, satisfaction scores, open tickets. Identify whitespace opportunities.", owner: "Account Executive" },
+            { step: 2, name: "Executive Alignment", week: "Week 2", duration: "1 week", channel: "Email + LinkedIn", action: "Personalized outreach to CIO/CTO referencing current engagement. Share SAP roadmap insights and ECC timeline impact.", owner: "Account Executive" },
+            { step: 3, name: "Value Discovery Workshop", week: "Week 3-4", duration: "2 hours", channel: "On-site / Virtual", action: "Conduct SAP landscape assessment. Map current state vs S/4HANA target state. Identify quick wins and transformation priorities.", owner: "Solution Architect + AE" },
+            { step: 4, name: "Solution Blueprint", week: "Week 5-6", duration: "1 week", channel: "On-site Presentation", action: "Present tailored transformation roadmap: migration path, RISE benefits, BTP extensions, timeline, and investment model.", owner: "Solution Architect" },
+            { step: 5, name: "Commercial Proposal", week: "Week 7-8", duration: "1 week", channel: "Formal Proposal", action: "Deliver commercial proposal with phased approach, ROI model, risk mitigation, and reference customers.", owner: "Account Executive + Deal Desk" },
+            { step: 6, name: "Negotiation & Close", week: "Week 9-12", duration: "4 weeks", channel: "Direct", action: "Executive sponsorship activation. Navigate procurement. Finalize SOW, pricing, and contract terms.", owner: "Account Executive + Leadership" },
+          ],
+        },
+        netNew: {
+          label: "Acquire Track (Net New Names)",
+          targetCount: scoredProspects.filter(p => p.nttCustomer === "Net New Name").length,
+          steps: [
+            { step: 1, name: "Target Research & Qualification", week: "Week 1-2", duration: "1 week", channel: "Research + Intent Data", action: "Validate SAP landscape, identify decision-makers (CIO, VP IT, SAP CoE Lead). Check ECC version, cloud readiness, recent SAP announcements.", owner: "BDR" },
+            { step: 2, name: "Multi-Touch Outreach", week: "Week 3-5", duration: "3 weeks", channel: "Email + LinkedIn + Phone", action: "3-touch sequence: (1) Industry-specific SAP insight email, (2) LinkedIn connection + ECC deadline content, (3) Phone call with migration assessment offer.", owner: "BDR" },
+            { step: 3, name: "Discovery Meeting", week: "Week 6-7", duration: "1 hour", channel: "Virtual / On-site", action: "Understand current SAP landscape, pain points, transformation timeline, budget cycle. Qualify against MEDDPICC criteria.", owner: "AE + BDR" },
+            { step: 4, name: "Technical Deep-Dive", week: "Week 8-10", duration: "Half day", channel: "Workshop (On-site preferred)", action: "SAP landscape assessment, migration complexity analysis, RISE vs on-premise comparison. Demo NTT DATA accelerators and tools.", owner: "Solution Architect + AE" },
+            { step: 5, name: "Business Case & Proposal", week: "Week 11-14", duration: "2 weeks", channel: "Formal Proposal", action: "Build business case with TCO comparison, timeline, risk analysis. Include NTT DATA references from same industry/country.", owner: "AE + Solution Architect" },
+            { step: 6, name: "Stakeholder Alignment & Close", week: "Week 15-20", duration: "5 weeks", channel: "Direct + Executive Sponsor", action: "Multi-stakeholder alignment (IT, Finance, Business). Executive sponsor engagement. Contract negotiation and close.", owner: "AE + Leadership" },
+          ],
+        },
+      };
+
+      const blendedWinRate = Math.round(expectedRevenueY1 / Math.max(totalPipeline, 0.1) * 100 * 10) / 10;
+
+      const q1Pct = 0.15, q2Pct = 0.25, q3Pct = 0.30, q4Pct = 0.30;
+      const q1Rev = Math.round(expectedRevenueY1 * q1Pct * 10) / 10;
+      const q2Rev = Math.round(expectedRevenueY1 * q2Pct * 10) / 10;
+      const q3Rev = Math.round(expectedRevenueY1 * q3Pct * 10) / 10;
+      const q4Rev = Math.round((expectedRevenueY1 - q1Rev - q2Rev - q3Rev) * 10) / 10;
+
+      const q1Pipe = Math.round(totalPipeline * q1Pct * 10) / 10;
+      const q2Pipe = Math.round(totalPipeline * q2Pct * 10) / 10;
+      const q3Pipe = Math.round(totalPipeline * q3Pct * 10) / 10;
+      const q4Pipe = Math.round((totalPipeline - q1Pipe - q2Pipe - q3Pipe) * 10) / 10;
+
+      const quarterlyWaterfall = [
+        {
+          quarter: "Q1 FY26",
+          focus: "Foundation & Quick Wins",
+          pipelineTargetM: q1Pipe,
+          cumulativePipelineM: q1Pipe,
+          expectedCloseM: q1Rev,
+          cumulativeRevenueM: q1Rev,
+          keyActivities: ["Launch Tier 1 account plans", "AMS base activation", "SAP co-sell alignment", "Hire & onboard team"],
+        },
+        {
+          quarter: "Q2 FY26",
+          focus: "Acceleration",
+          pipelineTargetM: q2Pipe,
+          cumulativePipelineM: Math.round((q1Pipe + q2Pipe) * 10) / 10,
+          expectedCloseM: q2Rev,
+          cumulativeRevenueM: Math.round((q1Rev + q2Rev) * 10) / 10,
+          keyActivities: ["Migration assessment campaigns", "Industry event presence", "Tier 2 outreach launch", "First Tier 1 deals close"],
+        },
+        {
+          quarter: "Q3 FY26",
+          focus: "Scale & Convert",
+          pipelineTargetM: q3Pipe,
+          cumulativePipelineM: Math.round((q1Pipe + q2Pipe + q3Pipe) * 10) / 10,
+          expectedCloseM: q3Rev,
+          cumulativeRevenueM: Math.round((q1Rev + q2Rev + q3Rev) * 10) / 10,
+          keyActivities: ["Scale proven plays across countries", "Tier 3 digital campaigns at scale", "Partner co-sell deals progress", "Pipeline reviews & acceleration"],
+        },
+        {
+          quarter: "Q4 FY26",
+          focus: "Close & Renew",
+          pipelineTargetM: q4Pipe,
+          cumulativePipelineM: totalPipeline,
+          expectedCloseM: q4Rev,
+          cumulativeRevenueM: expectedRevenueY1,
+          keyActivities: ["Year-end deal acceleration", "ECC urgency messaging peak", "Contract renewals & expansions", "FY27 planning with pipeline carry"],
+        },
+      ];
+
+      const roi = {
+        totalInvestmentK: totalInvestment / 1000,
+        totalPipelineM: totalPipeline,
+        expectedRevenueY1M: expectedRevenueY1,
+        roiPct: Math.round((expectedRevenueY1 * 1e6 / totalInvestment - 1) * 100),
+        pipelineToInvestmentRatio: Math.round(totalPipeline * 1e6 / totalInvestment * 10) / 10,
+        revenuePerHeadK: Math.round(expectedRevenueY1 * 1e6 / totalHeadcount / 1000),
+        influenceableMarketM: 447.9,
+        marketCaptureTargetPct: Math.round(expectedRevenueY1 / 447.9 * 100 * 10) / 10,
+        formula: `ROI = (revenue[$${expectedRevenueY1}M] / investment[$${(totalInvestment / 1000).toFixed(0)}K] - 1) × 100 = ${Math.round((expectedRevenueY1 * 1e6 / totalInvestment - 1) * 100)}% | Pipeline:Investment = $${totalPipeline}M : $${(totalInvestment / 1e6).toFixed(2)}M = ${(totalPipeline * 1e6 / totalInvestment).toFixed(1)}x`,
+      };
+
+      res.json({
+        tiers: tierData,
+        countryPlays: countryGTMPlays,
+        salesEffort,
+        outreachPlaybook,
+        quarterlyWaterfall,
+        roi,
+        summary: {
+          totalAccounts,
+          totalPipelineM: totalPipeline,
+          expectedRevenueY1M: expectedRevenueY1,
+          influenceableMarketM: 447.9,
+          blendedWinRatePct: blendedWinRate,
+          totalHeadcount,
+          totalInvestmentK: totalInvestment / 1000,
+        },
+        metadata: {
+          generatedAt: new Date().toISOString(),
+          dataSource: "Real prospect data (231 SAP LE accounts) + market research estimates",
+        },
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.get("/api/market-analysis/strategic", (_req, res) => {
     try {
       const prospects = getProspects();

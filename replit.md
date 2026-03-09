@@ -8,15 +8,16 @@ Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, foc
 - **Backend**: Express.js + TypeScript
 - **Data**: Excel files parsed via `xlsx` package + PPTX file parsed via ZIP/XML extraction from `attached_assets/` directory
 
-## Pipeline (8 Stages)
+## Pipeline (9 Stages)
 1. Executive Summary (`/`) - Dashboard with KPIs, charts, AMS overview, country breakdown
 2. NTT DATA Capabilities (`/capabilities`) - Strategic capability analysis with CSI, competitive positioning, AI spotlight
 3. Existing Customers (`/customers`) - NTT DATA customer base from Mining Meister export
 4. AMS Install Base (`/ams-customers`) - NTT AMS customer GTM motion data (397 customers, 271 SAP matched)
 5. SAP Prospects (`/prospects`) - SAP install base LE prospects across 4 focus countries
 6. SAP Market Analysis (`/market-analysis`) - Outside-in strategic view: demand radar, country market sizing (USD), capability-to-demand mapping, influenceable revenue
-7. Opportunities (`/opportunities`) - Scored/ranked prospects with export capability
-8. ABM Targeting (`/abm-targeting`) - Export for Apollo.io and Clay.com workflows
+7. GTM Plan (`/gtm-plan`) - Go-to-market plan: account tiering, country plays, sales effort model, outreach playbook, quarterly pipeline, ROI
+8. Opportunities (`/opportunities`) - Scored/ranked prospects with export capability
+9. ABM Targeting (`/abm-targeting`) - Export for Apollo.io and Clay.com workflows
 
 ## Data Files
 - `SG_Account_Planning_LE_Prospects_-_TAM_2_*.xlsx` (Sheet: "SG Prospects - LE")
@@ -28,9 +29,9 @@ Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, foc
 
 ## Key Files
 - `server/data/parseExcel.ts` - Excel/PPTX parsing, AMS extraction, analytics generation
-- `server/routes.ts` - API endpoints (dashboard/summary, prospects, customers, ams-customers, capabilities, capabilities/analysis, market-analysis, market-analysis/strategic, opportunities)
-- `client/src/App.tsx` - Root with sidebar + routing (8 routes)
-- `client/src/components/app-sidebar.tsx` - 8-stage pipeline navigation
+- `server/routes.ts` - API endpoints (dashboard/summary, prospects, customers, ams-customers, capabilities, capabilities/analysis, market-analysis, market-analysis/strategic, gtm-plan, opportunities)
+- `client/src/App.tsx` - Root with sidebar + routing (9 routes)
+- `client/src/components/app-sidebar.tsx` - 9-stage pipeline navigation
 - `client/src/pages/*.tsx` - All 8 page components
 
 ## Data Processing
@@ -114,6 +115,42 @@ Maps each SAP demand area to NTT capability score → Opportunity Gap = demand -
 8. Country Prospect Breakdown (existing bar chart)
 9. AMS Cross-Reference Insights
 10. SAP Ecosystem Trends
+
+## GTM Plan (`/api/gtm-plan`)
+
+### Account Tiering
+- Tier 1 "Strategic" (score ≥ 60): High-touch direct sales, $500K-$2M deals, 9-month cycle, 35% win rate
+- Tier 2 "Growth" (score 40-59): Blended direct + partner, $200K-$500K deals, 6-month cycle, 25% win rate
+- Tier 3 "Nurture" (score < 40): Digital & event-led, $50K-$200K deals, 4-month cycle, 15% win rate
+- Pipeline formula: `accounts × avgDealSize = pipeline`
+
+### Country GTM Plays
+Per country: play name (ECC Migration Blitz / Customer Expansion / AMS-to-Transform / Market Penetration), lead offering, quarterly pipeline targets (15%/25%/30%/30% split)
+
+### Sales Effort Model
+- AE ratio: 1 per 8 Tier 1, 1 per 15 Tier 2
+- SA ratio: 1 per 10 Tier 1, 1 per 25 Tier 2+3
+- BDR ratio: 1 per 30 Tier 3, 1 per 20 Tier 2
+- Investment formula: `(AE × $180K) + (SA × $160K) + (BDR × $90K)`
+
+### Customer Outreach Playbook
+- Expand Track (existing customers): 6 steps over 12 weeks — Account Review → Executive Alignment → Discovery Workshop → Solution Blueprint → Proposal → Close
+- Acquire Track (net new): 6 steps over 20 weeks — Research → Multi-Touch Outreach → Discovery → Technical Deep-Dive → Business Case → Stakeholder Close
+
+### Quarterly Pipeline Waterfall (FY26)
+Q1-Q4 pipeline generation and revenue conversion, win rates improve H2
+
+### Investment vs Return
+ROI = `(revenueY1 / investment - 1) × 100`
+
+## GTM Plan Page Sections
+1. GTM Overview (influenceable market, pipeline target, expected revenue, target accounts)
+2. Account Tiering (3-tier cards with top accounts, expandable)
+3. Country GTM Plays (4 country cards with play name, quarterly targets, priority targets)
+4. Sales Effort Model (headcount table with rationale)
+5. Customer Outreach Playbook (step-by-step timeline, Expand vs Acquire tracks)
+6. Quarterly Pipeline Waterfall (bar chart + area chart + quarterly detail cards)
+7. Investment vs Return (7-metric ROI summary)
 
 ## Capabilities Page Sections
 1. Company Snapshot (condensed overview)
