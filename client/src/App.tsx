@@ -9,6 +9,7 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Capabilities from "@/pages/capabilities";
 import Customers from "@/pages/customers";
+import AMSCustomers from "@/pages/ams-customers";
 import Prospects from "@/pages/prospects";
 import MarketAnalysis from "@/pages/market-analysis";
 import Opportunities from "@/pages/opportunities";
@@ -20,6 +21,7 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/capabilities" component={Capabilities} />
       <Route path="/customers" component={Customers} />
+      <Route path="/ams-customers" component={AMSCustomers} />
       <Route path="/prospects" component={Prospects} />
       <Route path="/market-analysis" component={MarketAnalysis} />
       <Route path="/opportunities" component={Opportunities} />

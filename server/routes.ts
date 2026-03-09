@@ -1,9 +1,11 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { parseAllProspects, parseNTTCustomers, generateAnalytics } from "./data/parseExcel";
+import { parseAllProspects, parseNTTCustomers, parseAMSCustomers, generateAnalytics } from "./data/parseExcel";
+import type { ProspectRecord, CustomerRecord, AMSCustomerRecord } from "./data/parseExcel";
 
 let cachedProspects: ReturnType<typeof parseAllProspects> | null = null;
 let cachedCustomers: ReturnType<typeof parseNTTCustomers> | null = null;
+let cachedAMS: ReturnType<typeof parseAMSCustomers> | null = null;
 
 function getProspects() {
   if (!cachedProspects) cachedProspects = parseAllProspects();
@@ -15,6 +17,11 @@ function getCustomers() {
   return cachedCustomers;
 }
 
+function getAMSCustomers() {
+  if (!cachedAMS) cachedAMS = parseAMSCustomers();
+  return cachedAMS;
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -24,7 +31,8 @@ export async function registerRoutes(
     try {
       const prospects = getProspects();
       const customers = getCustomers();
-      const analytics = generateAnalytics(prospects, customers);
+      const ams = getAMSCustomers();
+      const analytics = generateAnalytics(prospects, customers, ams);
       res.json(analytics);
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -86,6 +94,56 @@ export async function registerRoutes(
       res.json({
         total: customers.length,
         data: customers,
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/ams-customers", (req, res) => {
+    try {
+      let ams = getAMSCustomers();
+      const { country, customerSegment, moveAccount, pipelineSAPCRM, category, search } = req.query;
+
+      if (country && country !== "all") {
+        ams = ams.filter(a => a.country === country);
+      }
+      if (customerSegment && customerSegment !== "all") {
+        ams = ams.filter(a => a.customerSegment === customerSegment);
+      }
+      if (moveAccount && moveAccount !== "all") {
+        ams = ams.filter(a => a.moveAccount === moveAccount);
+      }
+      if (pipelineSAPCRM && pipelineSAPCRM !== "all") {
+        ams = ams.filter(a => a.pipelineSAPCRM === pipelineSAPCRM);
+      }
+      if (category && category !== "all") {
+        ams = ams.filter(a => a.category === category);
+      }
+      if (search) {
+        const s = (search as string).toLowerCase();
+        ams = ams.filter(a =>
+          a.nttCustomerName.toLowerCase().includes(s) ||
+          a.sapCustomerName.toLowerCase().includes(s)
+        );
+      }
+
+      const totalContractValue = ams.reduce((s, a) => s + a.amsContractValue, 0);
+
+      res.json({
+        total: ams.length,
+        totalContractValue,
+        data: ams,
+        summary: {
+          matched: ams.filter(a => a.category === "Matched").length,
+          unique: ams.filter(a => a.category === "NTT Unique").length,
+          movedToCloud: ams.filter(a => a.moveToCloud === "Yes").length,
+          notMovedToCloud: ams.filter(a => a.moveToCloud === "No").length,
+          withPipeline: ams.filter(a => a.pipelineSAPCRM === "Yes").length,
+          noPipeline: ams.filter(a => a.pipelineSAPCRM === "No").length,
+          enterprise: ams.filter(a => a.customerSegment === "Enterprise").length,
+          corporate: ams.filter(a => a.customerSegment === "Corporate").length,
+        },
       });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -169,6 +227,7 @@ export async function registerRoutes(
   app.get("/api/market-analysis", (_req, res) => {
     const prospects = getProspects();
     const customers = getCustomers();
+    const ams = getAMSCustomers();
 
     const totalRevenue = prospects.reduce((sum, p) => sum + (p.revenue || 0), 0);
     const avgRevenue = prospects.length > 0 ? totalRevenue / prospects.length : 0;
@@ -176,10 +235,7 @@ export async function registerRoutes(
     const migrationTargets = prospects.filter(p => p.migrationTarget === "Migration Target");
     const managedServices = prospects.filter(p => p.migrationTarget === "Managed Services Potential");
 
-    const sapInstallBase = prospects.filter(p => p.sapInstallBase === "Yes");
-    const noSapInstallBase = prospects.filter(p => p.sapInstallBase === "No");
-
-    const opportunityScore = (p: typeof prospects[0]) => {
+    const opportunityScore = (p: ProspectRecord) => {
       let score = 0;
       if (p.migrationTarget === "Migration Target") score += 40;
       if (p.migrationTarget === "Managed Services Potential") score += 25;
@@ -195,13 +251,14 @@ export async function registerRoutes(
       .sort((a, b) => b.score - a.score)
       .slice(0, 50);
 
+    const amsMatched = ams.filter(a => a.category === "Matched");
+    const amsFocusCountries = ams.filter(a => ["Singapore", "Malaysia", "Indonesia", "Australia"].includes(a.country));
+
     res.json({
       totalAddressableMarket: {
         totalProspects: prospects.length,
         totalRevenue,
         avgRevenue,
-        sapInstallBase: sapInstallBase.length,
-        noSapInstallBase: noSapInstallBase.length,
         migrationTargets: migrationTargets.length,
         managedServicesPotential: managedServices.length,
       },
@@ -213,6 +270,14 @@ export async function registerRoutes(
         { trend: "Industry Cloud Solutions", impact: "Medium", description: "Vertical-specific cloud solutions gaining traction" },
         { trend: "Sustainability Reporting", impact: "Growing", description: "ESG compliance driving SAP Sustainability solutions adoption" },
       ],
+      amsInsights: {
+        totalAMSCustomers: ams.length,
+        matchedWithSAP: amsMatched.length,
+        focusCountryAMS: amsFocusCountries.length,
+        notMovedToCloud: amsMatched.filter(a => a.moveToCloud === "No").length,
+        noPipeline: ams.filter(a => a.pipelineSAPCRM === "No").length,
+        totalContractValue: ams.reduce((s, a) => s + a.amsContractValue, 0),
+      },
       topOpportunities,
       existingCustomerCount: customers.length,
     });

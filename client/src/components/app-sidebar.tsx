@@ -12,14 +12,15 @@ import {
   SidebarFooter,
 } from "@/components/ui/sidebar";
 import {
-  LayoutDashboard, Shield, Building2, Users, BarChart3, Target, Crosshair,
+  LayoutDashboard, Shield, Building2, Users, BarChart3, Target, Crosshair, Server,
 } from "lucide-react";
 
 const pipelineItems = [
   { title: "Executive Summary", url: "/", icon: LayoutDashboard },
   { title: "NTT DATA Capabilities", url: "/capabilities", icon: Shield },
   { title: "Existing Customers", url: "/customers", icon: Users },
-  { title: "Potential Customers", url: "/prospects", icon: Building2 },
+  { title: "AMS Install Base", url: "/ams-customers", icon: Server },
+  { title: "SAP Prospects", url: "/prospects", icon: Building2 },
   { title: "SAP Market Analysis", url: "/market-analysis", icon: BarChart3 },
   { title: "Opportunities", url: "/opportunities", icon: Target },
   { title: "ABM Targeting", url: "/abm-targeting", icon: Crosshair },
@@ -74,7 +75,7 @@ export function AppSidebar() {
         <div className="text-xs text-muted-foreground space-y-1">
           <p>Focus: SG, MY, ID, ANZ</p>
           <p>Segment: Large Enterprise</p>
-          <p className="text-[10px]">FY26 Pipeline Analysis</p>
+          <p className="text-[10px]">SAP Install Base Only | FY26</p>
         </div>
       </SidebarFooter>
     </Sidebar>

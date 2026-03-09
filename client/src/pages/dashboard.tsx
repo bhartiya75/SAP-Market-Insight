@@ -7,7 +7,7 @@ import {
   PieChart, Pie, Cell, Legend,
 } from "recharts";
 import {
-  Building2, Users, Target, TrendingUp, Globe, BarChart3, ArrowRight,
+  Building2, Users, Target, TrendingUp, Globe, BarChart3, ArrowRight, Server, Cloud,
 } from "lucide-react";
 
 const COLORS = ["hsl(211, 100%, 45%)", "hsl(195, 85%, 38%)", "hsl(220, 60%, 42%)", "hsl(150, 60%, 40%)", "hsl(280, 55%, 45%)", "hsl(30, 85%, 50%)"];
@@ -17,6 +17,13 @@ function formatCurrency(value: number): string {
   if (value >= 1e9) return `$${(value / 1e9).toFixed(1)}B`;
   if (value >= 1e6) return `$${(value / 1e6).toFixed(1)}M`;
   return `$${value.toLocaleString()}`;
+}
+
+function formatContractValue(value: number): string {
+  if (!value || value <= 0) return "-";
+  if (value >= 1e6) return `€${(value / 1e6).toFixed(2)}M`;
+  if (value >= 1e3) return `€${(value / 1e3).toFixed(1)}K`;
+  return `€${value.toFixed(0)}`;
 }
 
 function StatCard({ title, value, subtitle, icon: Icon, trend }: {
@@ -76,7 +83,6 @@ export default function Dashboard() {
   const migrationData = [
     { name: "Migration Target", value: summary.migrationSummary.migrationTarget, fill: COLORS[0] },
     { name: "Managed Services", value: summary.migrationSummary.managedServices, fill: COLORS[1] },
-    { name: "No SAP Install", value: summary.migrationSummary.noSAP, fill: COLORS[2] },
     { name: "Other", value: summary.migrationSummary.other, fill: COLORS[3] },
   ].filter(d => d.value > 0);
 
@@ -86,13 +92,15 @@ export default function Dashboard() {
     { name: "Unknown", value: summary.nttRelationship.unknown, fill: COLORS[4] },
   ].filter(d => d.value > 0);
 
+  const ams = summary.amsSummary;
+
   return (
     <div className="p-6 space-y-6" data-testid="dashboard-page">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Executive Summary</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            NTT DATA SAP Market Analysis - APAC LE Focus (SG, MY, ID, ANZ)
+            NTT DATA SAP Market Analysis - APAC LE Focus (SG, MY, ID, ANZ) · SAP Install Base Only
           </p>
         </div>
         <Badge variant="secondary">
@@ -102,11 +110,11 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          title="Total LE Prospects"
+          title="SAP LE Prospects"
           value={summary.totalProspects}
-          subtitle="Across 4 focus countries"
+          subtitle="SAP install base across 4 countries"
           icon={Building2}
-          trend="Active pipeline"
+          trend="SAP-only filtered"
         />
         <StatCard
           title="NTT DATA Customers"
@@ -117,24 +125,73 @@ export default function Dashboard() {
         <StatCard
           title="Migration Targets"
           value={summary.migrationSummary.migrationTarget}
-          subtitle={`${((summary.migrationSummary.migrationTarget / summary.totalProspects) * 100).toFixed(1)}% of total prospects`}
+          subtitle={`${((summary.migrationSummary.migrationTarget / summary.totalProspects) * 100).toFixed(1)}% of SAP prospects`}
           icon={Target}
           trend="High priority"
         />
         <StatCard
-          title="Net New Opportunities"
-          value={summary.nttRelationship.netNewName}
-          subtitle="Prospects not yet NTT customers"
-          icon={TrendingUp}
+          title="AMS Customers"
+          value={ams?.totalAMS || 0}
+          subtitle={`${ams?.matched || 0} SAP matched · ${formatContractValue(ams?.totalContractValue || 0)}`}
+          icon={Server}
         />
       </div>
+
+      {ams && ams.totalAMS > 0 && (
+        <Card data-testid="card-ams-overview">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-medium flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-muted-foreground" />
+              AMS Install Base Overview
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">SAP Matched</p>
+                <p className="text-xl font-semibold">{ams.matched}</p>
+                <p className="text-xs text-muted-foreground">{((ams.matched / ams.totalAMS) * 100).toFixed(0)}% of AMS base</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">NTT Unique</p>
+                <p className="text-xl font-semibold">{ams.unique}</p>
+                <p className="text-xs text-muted-foreground">Not in SAP IB</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Not on Cloud</p>
+                <p className="text-xl font-semibold text-yellow-600 dark:text-yellow-400">{ams.notMovedToCloud}</p>
+                <p className="text-xs text-muted-foreground">Cloud migration opportunity</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-xs text-muted-foreground">Contract Value</p>
+                <p className="text-xl font-semibold">{formatContractValue(ams.totalContractValue)}</p>
+                <p className="text-xs text-muted-foreground">Total AMS contracts</p>
+              </div>
+            </div>
+            {ams.byCountry && ams.byCountry.length > 0 && (
+              <div className="mt-4 pt-4 border-t space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">AMS by Country</p>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+                  {ams.byCountry.map((c: any) => (
+                    <div key={c.country} className="p-2 rounded-md bg-muted/30 text-center">
+                      <p className="text-xs text-muted-foreground">{c.country}</p>
+                      <p className="text-sm font-semibold">{c.count}</p>
+                      <p className="text-[10px] text-muted-foreground">{formatContractValue(c.contractValue)}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card data-testid="chart-country-breakdown">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <Globe className="w-4 h-4 text-muted-foreground" />
-              Prospects by Country
+              SAP Prospects by Country
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -155,7 +212,6 @@ export default function Dashboard() {
                   <Legend wrapperStyle={{ fontSize: "12px" }} />
                   <Bar dataKey="migrationTarget" name="Migration Target" fill={COLORS[0]} radius={[4, 4, 0, 0]} />
                   <Bar dataKey="managedServices" name="Managed Services" fill={COLORS[1]} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="noSAP" name="No SAP" fill={COLORS[2]} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

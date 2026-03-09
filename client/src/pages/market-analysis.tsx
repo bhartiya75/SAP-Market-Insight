@@ -7,7 +7,7 @@ import {
   PieChart, Pie, Cell,
 } from "recharts";
 import {
-  TrendingUp, AlertTriangle, CheckCircle, Globe, DollarSign, BarChart3,
+  TrendingUp, AlertTriangle, CheckCircle, Globe, DollarSign, BarChart3, Cloud, Server,
 } from "lucide-react";
 
 const COLORS = ["hsl(211, 100%, 45%)", "hsl(195, 85%, 38%)", "hsl(220, 60%, 42%)", "hsl(150, 60%, 40%)", "hsl(280, 55%, 45%)", "hsl(30, 85%, 50%)"];
@@ -19,10 +19,11 @@ function formatCurrency(value: number): string {
   return `$${value.toLocaleString()}`;
 }
 
-function getImpactColor(impact: string) {
-  if (impact === "High") return "text-green-600 dark:text-green-400";
-  if (impact === "Medium") return "text-yellow-600 dark:text-yellow-400";
-  return "text-muted-foreground";
+function formatContractValue(value: number): string {
+  if (!value || value <= 0) return "-";
+  if (value >= 1e6) return `€${(value / 1e6).toFixed(2)}M`;
+  if (value >= 1e3) return `€${(value / 1e3).toFixed(1)}K`;
+  return `€${value.toFixed(0)}`;
 }
 
 function getImpactBadgeVariant(impact: string) {
@@ -55,12 +56,7 @@ export default function MarketAnalysis() {
 
   if (!data) return null;
 
-  const { totalAddressableMarket: tam, sapEcosystemTrends } = data;
-
-  const sapStatusData = [
-    { name: "SAP Install Base", value: tam.sapInstallBase, fill: COLORS[0] },
-    { name: "No SAP Install", value: tam.noSapInstallBase, fill: COLORS[2] },
-  ].filter(d => d.value > 0);
+  const { totalAddressableMarket: tam, sapEcosystemTrends, amsInsights } = data;
 
   const opportunityTypeData = [
     { name: "Migration Targets", value: tam.migrationTargets, fill: COLORS[0] },
@@ -73,7 +69,7 @@ export default function MarketAnalysis() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">SAP Market Analysis</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Total Addressable Market & SAP ecosystem trends for APAC LE segment
+          Total Addressable Market & SAP ecosystem trends - SAP Install Base only
         </p>
       </div>
 
@@ -82,9 +78,9 @@ export default function MarketAnalysis() {
           <CardContent className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm text-muted-foreground mb-1">Total LE Prospects</p>
+                <p className="text-sm text-muted-foreground mb-1">SAP LE Prospects</p>
                 <p className="text-2xl font-semibold">{tam.totalProspects}</p>
-                <p className="text-xs text-muted-foreground mt-1">Across 4 focus countries</p>
+                <p className="text-xs text-muted-foreground mt-1">100% SAP install base</p>
               </div>
               <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
                 <Globe className="w-5 h-5 text-primary" />
@@ -120,53 +116,58 @@ export default function MarketAnalysis() {
             </div>
           </CardContent>
         </Card>
-        <Card data-testid="stat-sap-base">
+        <Card data-testid="stat-ams-insights">
           <CardContent className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm text-muted-foreground mb-1">SAP Install Base</p>
-                <p className="text-2xl font-semibold">{tam.sapInstallBase}</p>
-                <p className="text-xs text-muted-foreground mt-1">{((tam.sapInstallBase / tam.totalProspects) * 100).toFixed(1)}% penetration</p>
+                <p className="text-sm text-muted-foreground mb-1">AMS Customers</p>
+                <p className="text-2xl font-semibold">{amsInsights?.totalAMSCustomers || 0}</p>
+                <p className="text-xs text-muted-foreground mt-1">{amsInsights?.matchedWithSAP || 0} SAP matched</p>
               </div>
               <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
-                <BarChart3 className="w-5 h-5 text-primary" />
+                <Server className="w-5 h-5 text-primary" />
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card data-testid="chart-sap-status">
+      {amsInsights && amsInsights.totalAMSCustomers > 0 && (
+        <Card data-testid="card-ams-cross-reference">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium">SAP Install Base Distribution</CardTitle>
+            <CardTitle className="text-base font-medium flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-muted-foreground" />
+              AMS Cross-Reference Insights
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={sapStatusData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={90}
-                    paddingAngle={3}
-                    dataKey="value"
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    labelLine={false}
-                  >
-                    {sapStatusData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }} />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-3 rounded-md bg-muted/30 text-center">
+                <p className="text-xs text-muted-foreground">Not Moved to Cloud</p>
+                <p className="text-xl font-semibold text-yellow-600 dark:text-yellow-400">{amsInsights.notMovedToCloud}</p>
+                <p className="text-[10px] text-muted-foreground">Cloud migration opportunity</p>
+              </div>
+              <div className="p-3 rounded-md bg-muted/30 text-center">
+                <p className="text-xs text-muted-foreground">No SAP Pipeline</p>
+                <p className="text-xl font-semibold text-yellow-600 dark:text-yellow-400">{amsInsights.noPipeline}</p>
+                <p className="text-[10px] text-muted-foreground">DRS opportunity</p>
+              </div>
+              <div className="p-3 rounded-md bg-muted/30 text-center">
+                <p className="text-xs text-muted-foreground">Focus Countries</p>
+                <p className="text-xl font-semibold">{amsInsights.focusCountryAMS}</p>
+                <p className="text-[10px] text-muted-foreground">SG, MY, ID, AU</p>
+              </div>
+              <div className="p-3 rounded-md bg-muted/30 text-center">
+                <p className="text-xs text-muted-foreground">AMS Contract Value</p>
+                <p className="text-xl font-semibold">{formatContractValue(amsInsights.totalContractValue)}</p>
+                <p className="text-[10px] text-muted-foreground">Total managed value</p>
+              </div>
             </div>
           </CardContent>
         </Card>
+      )}
 
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card data-testid="chart-opportunity-types">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-medium">Opportunity Type Distribution</CardTitle>
@@ -196,6 +197,29 @@ export default function MarketAnalysis() {
             </div>
           </CardContent>
         </Card>
+
+        {summary && (
+          <Card data-testid="chart-country-tam">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-medium">Country-Level TAM Breakdown</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={summary.countryBreakdown}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                    <XAxis dataKey="country" tick={{ fontSize: 12 }} className="fill-muted-foreground" />
+                    <YAxis tick={{ fontSize: 12 }} className="fill-muted-foreground" />
+                    <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }} />
+                    <Bar dataKey="total" name="Total Prospects" fill={COLORS[0]} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="nttCustomer" name="NTT Customers" fill={COLORS[3]} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="newName" name="Net New Names" fill={COLORS[1]} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       <Card data-testid="card-sap-trends">
@@ -227,29 +251,6 @@ export default function MarketAnalysis() {
           </div>
         </CardContent>
       </Card>
-
-      {summary && (
-        <Card data-testid="chart-country-tam">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium">Country-Level TAM Breakdown</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={summary.countryBreakdown}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis dataKey="country" tick={{ fontSize: 12 }} className="fill-muted-foreground" />
-                  <YAxis tick={{ fontSize: 12 }} className="fill-muted-foreground" />
-                  <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }} />
-                  <Bar dataKey="total" name="Total Prospects" fill={COLORS[0]} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="nttCustomer" name="NTT Customers" fill={COLORS[3]} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="newName" name="Net New Names" fill={COLORS[1]} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

@@ -167,7 +167,7 @@ export default function Opportunities() {
       <Card className="p-4 bg-muted/30">
         <div className="text-sm text-muted-foreground space-y-1">
           <p className="font-medium text-foreground">Scoring Methodology</p>
-          <p>Migration Target (+40) | Managed Services Potential (+25) | SAP Install Base (+20) | Existing NTT Customer (+15) | Revenue &gt;$10B (+10) | Revenue &gt;$1B (+5)</p>
+          <p>Migration Target (+40) | Managed Services Potential (+25) | SAP Install Base (+20, all qualify) | Existing NTT Customer (+15) | Revenue &gt;$10B (+10) | Revenue &gt;$1B (+5)</p>
         </div>
       </Card>
 

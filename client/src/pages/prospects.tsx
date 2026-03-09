@@ -69,7 +69,7 @@ export default function Prospects() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Potential Customer Base</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            LE prospects across focus markets with SAP install base analysis
+            SAP install base LE prospects across focus markets
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={handleExport} data-testid="button-export-prospects">
@@ -112,7 +112,6 @@ export default function Prospects() {
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="Migration Target">Migration Target</SelectItem>
                 <SelectItem value="Managed Services Potential">Managed Services</SelectItem>
-                <SelectItem value="No SAP Install Base">No SAP Install Base</SelectItem>
               </SelectContent>
             </Select>
             <Select value={nttCustomer} onValueChange={setNttCustomer}>
