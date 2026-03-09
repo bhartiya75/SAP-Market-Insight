@@ -1616,5 +1616,280 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/executive-summary", (_req, res) => {
+    try {
+      const prospects = getProspects();
+      const customers = getCustomers();
+      const ams = getAMSCustomers();
+
+      const companySnapshot = {
+        name: "NTT DATA Business Solutions",
+        parentCompany: "NTT DATA, Inc.",
+        revenue: "€1.85B",
+        nttGroupRevenue: "$93B",
+        employees: "16,700+",
+        consultants: "14,400+",
+        sapPartnerStatus: "SAP Platinum Partner",
+        countries: "30+",
+        globalCustomers: "10,000+",
+        datacenters: 10,
+        topIndustries: 12,
+        apacCountries: 4,
+        awards: [
+          "Everest Group Leader & Star Performer 2025",
+          "IDC MarketScape Leader — APAC SAP 2024",
+          "4 SAP Pinnacle Awards 2025",
+          "Microsoft GSI Growth Champion 2025",
+          "RISE with SAP Validated (1 of 8 globally)",
+        ],
+      };
+
+      const competitorKeywords = [
+        "deloitte", "dxc", "capgemini", "accenture", "infosys",
+        "tata consultancy", "tcs ", "cognizant", "hcl technologies",
+        "tech mahindra", "fujitsu", "sap se",
+      ];
+      const filteredProspects = prospects.filter(p => {
+        const nameLower = p.accountName.toLowerCase();
+        if (nameLower.includes("wipro unza")) return true;
+        return !competitorKeywords.some(kw => nameLower.includes(kw));
+      });
+
+      const migrationTargets = prospects.filter(p => p.migrationTarget === "Migration Target").length;
+      const existingCustomers = prospects.filter(p => p.nttCustomer === "Existing Customer").length;
+
+      const focusCountryMapExec: Record<string, string> = { "Australia": "Australia/NZ", "BU Malaysia": "Malaysia" };
+      const focusCountries = ["Singapore", "Malaysia", "Indonesia", "Australia/NZ"];
+      const prospectNamesLower = new Set(filteredProspects.map(p => p.accountName.toLowerCase().trim()));
+
+      const amsInScope = ams.filter(a => {
+        const mapped = focusCountryMapExec[a.country] || a.country;
+        if (!focusCountries.includes(mapped)) return false;
+        const amsNameLower = (a.nttCustomerName || "").toLowerCase().trim();
+        if (competitorKeywords.some(kw => amsNameLower.includes(kw)) && !amsNameLower.includes("wipro unza")) return false;
+        return !prospectNamesLower.has(amsNameLower);
+      });
+
+      const industryScores: Record<string, number> = {
+        "Mining": 7, "Energy & Utilities": 7, "Energy & Utility": 7, "Oil and Gas": 7, "Oil refining MNC, group sales": 6,
+        "BFSI": 6, "Banking": 6, "Discrete Manufacturing": 6, "Process Manufacturing": 6, "Manufacturing": 6,
+        "CPG": 5, "Consumer Products": 5, "FMCG subsidiary, Indian MNC\t": 5,
+        "Retail": 4, "Retail/Wholesale": 4, "Retail / Wholesale": 4, "Wholesale Distribution": 4,
+        "Automotive": 4, "Japanese automotive": 4, "Automotive MNC": 4,
+        "Pharma / Lifesciences": 4, "Pharma/Healthcare": 4,
+        "Public Sector": 4, "Tech/Telco/Media": 3, "Telecommunication": 3, "Electronics": 3,
+        "Logistics & Transportation": 3, "AVIATION": 3,
+        "Utilities": 5, "Engineering": 3, "Hospitality": 2,
+      };
+      const countryScoresExec: Record<string, number> = {
+        "Indonesia": 3, "Australia/NZ": 2, "Malaysia": 2, "Singapore": 1,
+      };
+
+      const scoredProspects = filteredProspects.map(p => {
+        let score = 0;
+        if (p.migrationTarget === "Migration Target") score += 30;
+        if (p.migrationTarget === "Managed Services Potential") score += 18;
+        if (p.sapInstallBase === "Yes") score += 15;
+        if (p.nttCustomer === "Existing Customer") score += 12;
+        const rev = Math.max(p.revenue || 0, 1e6);
+        score += Math.min(15, Math.round(Math.log10(rev) / Math.log10(400e9) * 15));
+        score += industryScores[p.broaderIndustry || p.industry || ""] || 2;
+        score += countryScoresExec[p.country] || 1;
+        return { ...p, score };
+      });
+
+      const tier1 = scoredProspects.filter(p => p.score >= 67);
+      const tier2 = scoredProspects.filter(p => p.score >= 47 && p.score < 67);
+      const tier3 = scoredProspects.filter(p => p.score < 47);
+
+      const t1PipeM = Math.round(tier1.length * 1250000 / 1e6 * 10) / 10;
+      const t2PipeM = Math.round(tier2.length * 350000 / 1e6 * 10) / 10;
+      const t3PipeM = Math.round(tier3.length * 125000 / 1e6 * 10) / 10;
+      const prospectPipeline = Math.round((t1PipeM + t2PipeM + t3PipeM) * 10) / 10;
+      const amsUpsellPipelineM = Math.round(amsInScope.length * 250000 / 1e6 * 10) / 10;
+      const totalPipelineExec = Math.round((prospectPipeline + amsUpsellPipelineM) * 10) / 10;
+
+      const t1RevM = Math.round(t1PipeM * 0.35 * 10) / 10;
+      const t2RevM = Math.round(t2PipeM * 0.25 * 10) / 10;
+      const t3RevM = Math.round(t3PipeM * 0.15 * 10) / 10;
+      const prospectRevenue = Math.round((t1RevM + t2RevM + t3RevM) * 10) / 10;
+      const amsExpectedRevenueM = Math.round(amsUpsellPipelineM * 0.45 * 10) / 10;
+      const expectedRevenueY1Exec = Math.round((prospectRevenue + amsExpectedRevenueM) * 10) / 10;
+
+      const aeCount = Math.ceil(tier1.length / 8) + Math.ceil(tier2.length / 15);
+      const saCount = Math.ceil(tier1.length / 10) + Math.ceil((tier2.length + tier3.length) / 25);
+      const bdrCount = Math.ceil(tier3.length / 30) + Math.ceil(tier2.length / 20);
+      const totalHeadcountExec = aeCount + saCount + bdrCount;
+      const totalInvestmentExec = aeCount * 180000 + saCount * 160000 + bdrCount * 90000;
+
+      const fyYears = [
+        { label: "FY26", pipelineMultiplier: 1, winRatePct: Math.round(expectedRevenueY1Exec / totalPipelineExec * 100 * 10) / 10, investmentMultiplier: 1, headcountMultiplier: 1, marketM: 447.9 },
+        { label: "FY27", pipelineMultiplier: 1.6, winRatePct: 38, investmentMultiplier: 1.15, headcountMultiplier: 1.25, marketM: 487 },
+        { label: "FY28", pipelineMultiplier: 2.2, winRatePct: 42, investmentMultiplier: 1.25, headcountMultiplier: 1.4, marketM: 530 },
+      ];
+
+      const annualSummaryExec = fyYears.map(fy => {
+        const fyPipeline = Math.round(totalPipelineExec * fy.pipelineMultiplier * 10) / 10;
+        const fyRevenue = Math.round(fyPipeline * fy.winRatePct / 100 * 10) / 10;
+        return { year: fy.label, pipelineM: fyPipeline, revenueM: fyRevenue, winRatePct: fy.winRatePct, marketM: fy.marketM };
+      });
+
+      const threeYearPipeline = Math.round(annualSummaryExec.reduce((s, a) => s + a.pipelineM, 0) * 10) / 10;
+      const threeYearRevenue = Math.round(annualSummaryExec.reduce((s, a) => s + a.revenueM, 0) * 10) / 10;
+      const totalInvestment3YK = Math.round(totalInvestmentExec / 1000 * (1 + 1.15 + 1.25));
+      const roiY1 = Math.round((expectedRevenueY1Exec * 1e6 / totalInvestmentExec - 1) * 100);
+      const roi3Y = Math.round((threeYearRevenue * 1e6 / (totalInvestment3YK * 1000) - 1) * 100);
+
+      const marketOpportunity = {
+        totalSAPProspects: prospects.length,
+        filteredProspects: filteredProspects.length,
+        migrationTargets,
+        migrationPct: Math.round(migrationTargets / prospects.length * 100),
+        existingCustomers,
+        amsAccountsInScope: amsInScope.length,
+        influenceableMarketM: 447.9,
+        marketGrowthTo530M: "$447.9M → $487M → $530M (FY26–FY28)",
+        totalSAPMarketM: 2618,
+      };
+
+      const gtmSummary = {
+        totalProspectAccounts: filteredProspects.length,
+        totalAmsAccounts: amsInScope.length,
+        totalAccounts: filteredProspects.length + amsInScope.length,
+        tierDistribution: { strategic: tier1.length, growth: tier2.length, nurture: tier3.length },
+        pipelineY1M: totalPipelineExec,
+        revenueY1M: expectedRevenueY1Exec,
+        threeYearPipelineM: threeYearPipeline,
+        threeYearRevenueM: threeYearRevenue,
+        investmentY1K: totalInvestmentExec / 1000,
+        headcount: totalHeadcountExec,
+        roiY1Pct: roiY1,
+        roi3YPct: roi3Y,
+        blendedWinRatePct: Math.round(expectedRevenueY1Exec / totalPipelineExec * 100 * 10) / 10,
+        annualRoadmap: annualSummaryExec,
+        competitorsExcluded: prospects.length - filteredProspects.length,
+      };
+
+      const industryMapExec: Record<string, string[]> = {
+        "S/4HANA Transformation": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Automotive", "Pharma / Lifesciences", "Pharma/Healthcare", "Tech/Telco/Media", "Public Sector", "Others", "Banking", "Electronics", "Manufacturing", "Logistics & Transportation", "Professional Services", "Energy & Utility"],
+        "RISE with SAP / Cloud": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "Tech/Telco/Media", "BFSI", "Retail/Wholesale", "Retail / Wholesale", "Retail"],
+        "Application Management Services": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining"],
+        "SAP BTP & Integration": ["Tech/Telco/Media", "BFSI", "Discrete Manufacturing", "CPG"],
+        "Data & Analytics": ["BFSI", "Tech/Telco/Media", "Discrete Manufacturing", "Energy & Utilities", "CPG", "Mining"],
+      };
+
+      const amsServiceWeightsExec: Record<string, number> = {
+        "S/4HANA Transformation": 0.8, "RISE with SAP / Cloud": 0.6,
+        "Application Management Services": 1.0, "SAP BTP & Integration": 0.3,
+        "Data & Analytics": 0.4,
+      };
+      const amsCountriesInScope = ["Singapore", "Malaysia", "Indonesia", "Australia"];
+      const amsMatchedInScope = ams.filter(a => a.category === "Matched" && amsCountriesInScope.includes(a.country));
+
+      const topCapabilities = Object.entries(industryMapExec).map(([service, relIndustries]) => {
+        const marketDemand = prospects.filter(p => relIndustries.includes(p.broaderIndustry || p.industry)).length;
+        const existingBase = customers.filter(c => relIndustries.some(ri => c.industryGroup.toLowerCase().includes(ri.toLowerCase().split(" ")[0]))).length;
+        const sw = amsServiceWeightsExec[service] || 0.3;
+        const amsPresence = Math.round(amsMatchedInScope.length * sw);
+        const normD = (marketDemand / Math.max(prospects.length, 1)) * 100;
+        const normB = (existingBase / Math.max(customers.length, 1)) * 100;
+        const normA = (amsPresence / Math.max(ams.length, 1)) * 100;
+        const score = Math.min(Math.round((normD * 0.4) + (normB * 0.3) + (normA * 0.3)), 100);
+        return { service, score, marketDemand, existingBase };
+      }).sort((a, b) => b.score - a.score).slice(0, 5);
+
+      const demandAreaDefs = [
+        { area: "S/4HANA Migration", relevantIndustries: industryMapExec["S/4HANA Transformation"], marketGrowthPct: 25.9, urgency: "Critical", nttService: "S/4HANA Transformation" },
+        { area: "AI-First (SAP Joule & GenAI)", relevantIndustries: ["Tech/Telco/Media", "BFSI", "Discrete Manufacturing", "CPG", "Energy & Utilities", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Banking"], marketGrowthPct: 36.9, urgency: "High", nttService: "Data & Analytics" },
+        { area: "RISE with SAP / Cloud ERP", relevantIndustries: industryMapExec["RISE with SAP / Cloud"], marketGrowthPct: 15.0, urgency: "High", nttService: "RISE with SAP / Cloud" },
+        { area: "Clean Core & BTP Extensions", relevantIndustries: industryMapExec["SAP BTP & Integration"], marketGrowthPct: 18.0, urgency: "High", nttService: "SAP BTP & Integration" },
+        { area: "Sustainability & ESG", relevantIndustries: ["Energy & Utilities", "Energy & Utility", "Mining", "Discrete Manufacturing", "CPG", "Public Sector"], marketGrowthPct: 20.0, urgency: "Medium", nttService: "Sustainability Solutions" },
+      ];
+
+      const topServiceScores: Record<string, number> = {};
+      topCapabilities.forEach(c => { topServiceScores[c.service] = c.score; });
+
+      const strategicAlignment = demandAreaDefs.map(da => {
+        const matching = prospects.filter(p => da.relevantIndustries.includes(p.broaderIndustry || p.industry)).length;
+        const migRelevant = prospects.filter(p => da.relevantIndustries.includes(p.broaderIndustry || p.industry) && p.migrationTarget === "Migration Target").length;
+        const demandIntensity = Math.round(
+          (matching / Math.max(prospects.length, 1)) * 100 * 0.3 +
+          (migRelevant / Math.max(matching, 1)) * 100 * 0.3 +
+          Math.min(da.marketGrowthPct / 40 * 100, 100) * 0.2 +
+          (da.urgency === "Critical" ? 100 : da.urgency === "High" ? 75 : 50) * 0.2
+        );
+        const nttScore = topServiceScores[da.nttService] || 0;
+        const gap = demandIntensity - nttScore;
+        const alignment = nttScore >= 50 ? "Strong" : nttScore >= 30 ? "Moderate" : "Developing";
+        return {
+          area: da.area,
+          demandIntensity: Math.min(demandIntensity, 100),
+          nttCapabilityScore: nttScore,
+          alignment,
+          gap,
+          action: gap > 30 ? "Invest Heavily" : gap > 15 ? "Accelerate" : gap > 0 ? "Maintain & Grow" : "Leverage Leadership",
+          marketGrowthPct: da.marketGrowthPct,
+          matchingProspects: matching,
+        };
+      }).sort((a, b) => b.demandIntensity - a.demandIntensity);
+
+      const countryMarketDataExec: Record<string, { marketSizeM: number; cagr: number; playName: string }> = {
+        "Indonesia": { marketSizeM: 575, cagr: 11.0, playName: "ECC Migration Blitz" },
+        "Australia/NZ": { marketSizeM: 1200, cagr: 8.2, playName: "AMS-to-Transform Play" },
+        "Malaysia": { marketSizeM: 350, cagr: 10.0, playName: "ECC Migration Blitz" },
+        "Singapore": { marketSizeM: 493, cagr: 9.5, playName: "AMS-to-Transform Play" },
+      };
+
+      const countrySnapshot = focusCountries.map(c => {
+        const prospectsInC = filteredProspects.filter(p => p.country === c);
+        const t1 = prospectsInC.filter(p => {
+          let s = 0;
+          if (p.migrationTarget === "Migration Target") s += 30;
+          if (p.migrationTarget === "Managed Services Potential") s += 18;
+          if (p.sapInstallBase === "Yes") s += 15;
+          if (p.nttCustomer === "Existing Customer") s += 12;
+          const rev = Math.max(p.revenue || 0, 1e6);
+          s += Math.min(15, Math.round(Math.log10(rev) / Math.log10(400e9) * 15));
+          s += industryScores[p.broaderIndustry || p.industry || ""] || 2;
+          s += countryScoresExec[p.country] || 1;
+          return s >= 67;
+        }).length;
+        const amsInC = amsInScope.filter(a => (focusCountryMapExec[a.country] || a.country) === c).length;
+        const migTgts = prospectsInC.filter(p => p.migrationTarget === "Migration Target").length;
+        const nttCust = prospectsInC.filter(p => p.nttCustomer === "Existing Customer").length;
+        const market = countryMarketDataExec[c];
+        const pipeM = Math.round((t1 * 1.25 + (prospectsInC.length - t1) * 0.35) * 10) / 10;
+
+        return {
+          country: c,
+          prospects: prospectsInC.length,
+          strategicAccounts: t1,
+          amsAccounts: amsInC,
+          migrationTargets: migTgts,
+          existingCustomers: nttCust,
+          pipelineM: pipeM,
+          marketSizeM: market?.marketSizeM || 0,
+          cagr: market?.cagr || 0,
+          playName: market?.playName || "",
+        };
+      }).sort((a, b) => b.prospects - a.prospects);
+
+      res.json({
+        companySnapshot,
+        marketOpportunity,
+        gtmSummary,
+        topCapabilities,
+        strategicAlignment,
+        countrySnapshot,
+        metadata: {
+          generatedAt: new Date().toISOString(),
+          dataSource: `Real data: ${prospects.length} SAP LE prospects, ${customers.length} NTT customers, ${ams.length} AMS records`,
+        },
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   return httpServer;
 }

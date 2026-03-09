@@ -4,70 +4,26 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend,
+  PieChart, Pie, Cell, RadialBarChart, RadialBar,
 } from "recharts";
 import {
-  Building2, Users, Target, TrendingUp, Globe, BarChart3, ArrowRight, Server, Cloud,
+  Building2, Users, Target, TrendingUp, Globe, BarChart3, ArrowRight,
+  DollarSign, Award, Briefcase, Shield, Layers, Zap, ChevronRight, MapPin,
 } from "lucide-react";
+import { Link } from "wouter";
 
-const COLORS = ["hsl(211, 100%, 45%)", "hsl(195, 85%, 38%)", "hsl(220, 60%, 42%)", "hsl(150, 60%, 40%)", "hsl(280, 55%, 45%)", "hsl(30, 85%, 50%)"];
-
-function formatCurrency(value: number): string {
-  if (value >= 1e12) return `$${(value / 1e12).toFixed(1)}T`;
-  if (value >= 1e9) return `$${(value / 1e9).toFixed(1)}B`;
-  if (value >= 1e6) return `$${(value / 1e6).toFixed(1)}M`;
-  return `$${value.toLocaleString()}`;
-}
-
-function formatContractValue(value: number): string {
-  if (!value || value <= 0) return "-";
-  if (value >= 1e6) return `€${(value / 1e6).toFixed(2)}M`;
-  if (value >= 1e3) return `€${(value / 1e3).toFixed(1)}K`;
-  return `€${value.toFixed(0)}`;
-}
-
-function StatCard({ title, value, subtitle, icon: Icon, trend }: {
-  title: string;
-  value: string | number;
-  subtitle?: string;
-  icon: any;
-  trend?: string;
-}) {
-  return (
-    <Card data-testid={`stat-card-${title.toLowerCase().replace(/\s+/g, '-')}`}>
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm text-muted-foreground mb-1">{title}</p>
-            <p className="text-2xl font-semibold tracking-tight">{value}</p>
-            {subtitle && <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>}
-            {trend && (
-              <div className="flex items-center gap-1 mt-2">
-                <TrendingUp className="w-3 h-3 text-green-600 dark:text-green-400" />
-                <span className="text-xs text-green-600 dark:text-green-400 font-medium">{trend}</span>
-              </div>
-            )}
-          </div>
-          <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
-            <Icon className="w-5 h-5 text-primary" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+const COLORS = ["hsl(211, 100%, 45%)", "hsl(150, 60%, 40%)", "hsl(280, 55%, 45%)", "hsl(30, 85%, 50%)", "hsl(195, 85%, 38%)", "hsl(350, 65%, 50%)"];
 
 export default function Dashboard() {
-  const { data: summary, isLoading } = useQuery<any>({
-    queryKey: ["/api/dashboard/summary"],
-  });
+  const { data, isLoading } = useQuery<any>({ queryKey: ["/api/executive-summary"] });
 
   if (isLoading) {
     return (
       <div className="p-6 space-y-6" data-testid="dashboard-loading">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map(i => (
-            <Card key={i}><CardContent className="p-5"><Skeleton className="h-20 w-full" /></CardContent></Card>
+        <Skeleton className="h-12 w-96" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map(i => (
+            <Card key={i}><CardContent className="p-5"><Skeleton className="h-24 w-full" /></CardContent></Card>
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -78,258 +34,351 @@ export default function Dashboard() {
     );
   }
 
-  if (!summary) return null;
+  if (!data) return null;
 
-  const migrationData = [
-    { name: "Migration Target", value: summary.migrationSummary.migrationTarget, fill: COLORS[0] },
-    { name: "Managed Services", value: summary.migrationSummary.managedServices, fill: COLORS[1] },
-    { name: "Other", value: summary.migrationSummary.other, fill: COLORS[3] },
-  ].filter(d => d.value > 0);
+  const { companySnapshot, marketOpportunity, gtmSummary, topCapabilities, strategicAlignment, countrySnapshot } = data;
 
-  const nttRelationshipData = [
-    { name: "Existing Customer", value: summary.nttRelationship.existingCustomer, fill: COLORS[0] },
-    { name: "Net New Name", value: summary.nttRelationship.netNewName, fill: COLORS[1] },
-    { name: "Unknown", value: summary.nttRelationship.unknown, fill: COLORS[4] },
-  ].filter(d => d.value > 0);
+  const tierData = [
+    { name: "Strategic", value: gtmSummary.tierDistribution.strategic, fill: COLORS[0] },
+    { name: "Growth", value: gtmSummary.tierDistribution.growth, fill: COLORS[4] },
+    { name: "Nurture", value: gtmSummary.tierDistribution.nurture, fill: COLORS[3] },
+  ];
 
-  const ams = summary.amsSummary;
+  const roadmapData = gtmSummary.annualRoadmap.map((fy: any) => ({
+    ...fy,
+    label: fy.year,
+  }));
+
+  const alignmentColors: Record<string, string> = {
+    "Strong": "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20",
+    "Moderate": "text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20",
+    "Developing": "text-red-500 bg-red-50 dark:bg-red-900/20",
+  };
 
   return (
-    <div className="p-6 space-y-6" data-testid="dashboard-page">
+    <div className="p-6 space-y-8" data-testid="dashboard-page">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Executive Summary</h1>
+          <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-page-title">Executive Summary</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            NTT DATA SAP Market Analysis - APAC LE Focus (SG, MY, ID, ANZ) · SAP Install Base Only
+            NTT DATA SAP Market Analysis — APAC Large Enterprise (SG, MY, ID, ANZ) · SAP Install Base Only
           </p>
         </div>
-        <Badge variant="secondary">
-          FY26 Pipeline Analysis
-        </Badge>
+        <Badge variant="secondary" data-testid="badge-fy">FY26–FY28 Strategic Plan</Badge>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="SAP LE Prospects"
-          value={summary.totalProspects}
-          subtitle="SAP install base across 4 countries"
-          icon={Building2}
-          trend="SAP-only filtered"
-        />
-        <StatCard
-          title="NTT DATA Customers"
-          value={summary.totalCustomers}
-          subtitle="Existing customer base"
-          icon={Users}
-        />
-        <StatCard
-          title="Migration Targets"
-          value={summary.migrationSummary.migrationTarget}
-          subtitle={`${((summary.migrationSummary.migrationTarget / summary.totalProspects) * 100).toFixed(1)}% of SAP prospects`}
-          icon={Target}
-          trend="High priority"
-        />
-        <StatCard
-          title="AMS Customers"
-          value={ams?.totalAMS || 0}
-          subtitle={`${ams?.matched || 0} SAP matched · ${formatContractValue(ams?.totalContractValue || 0)}`}
-          icon={Server}
-        />
+      <div className="flex flex-wrap items-center gap-2 p-3 rounded-lg bg-muted/40 border" data-testid="company-snapshot">
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-background border text-sm">
+          <Building2 className="w-3.5 h-3.5 text-primary" />
+          <span className="font-medium">{companySnapshot.name}</span>
+        </div>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-background border text-sm">
+          <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+          <span>{companySnapshot.revenue} revenue</span>
+        </div>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-background border text-sm">
+          <Users className="w-3.5 h-3.5 text-blue-600" />
+          <span>{companySnapshot.employees} employees</span>
+        </div>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-background border text-sm">
+          <Briefcase className="w-3.5 h-3.5 text-purple-600" />
+          <span>{companySnapshot.consultants} SAP consultants</span>
+        </div>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-background border text-sm">
+          <Shield className="w-3.5 h-3.5 text-amber-600" />
+          <span>{companySnapshot.sapPartnerStatus}</span>
+        </div>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-background border text-sm">
+          <Globe className="w-3.5 h-3.5 text-teal-600" />
+          <span>{companySnapshot.countries} countries · {companySnapshot.globalCustomers} customers</span>
+        </div>
       </div>
 
-      {ams && ams.totalAMS > 0 && (
-        <Card data-testid="card-ams-overview">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Cloud className="w-4 h-4 text-muted-foreground" />
-              AMS Install Base Overview
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">SAP Matched</p>
-                <p className="text-xl font-semibold">{ams.matched}</p>
-                <p className="text-xs text-muted-foreground">{((ams.matched / ams.totalAMS) * 100).toFixed(0)}% of AMS base</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">NTT Unique</p>
-                <p className="text-xl font-semibold">{ams.unique}</p>
-                <p className="text-xs text-muted-foreground">Not in SAP IB</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">Not on Cloud</p>
-                <p className="text-xl font-semibold text-yellow-600 dark:text-yellow-400">{ams.notMovedToCloud}</p>
-                <p className="text-xs text-muted-foreground">Cloud migration opportunity</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs text-muted-foreground">Contract Value</p>
-                <p className="text-xl font-semibold">{formatContractValue(ams.totalContractValue)}</p>
-                <p className="text-xs text-muted-foreground">Total AMS contracts</p>
-              </div>
-            </div>
-            {ams.byCountry && ams.byCountry.length > 0 && (
-              <div className="mt-4 pt-4 border-t space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">AMS by Country</p>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                  {ams.byCountry.map((c: any) => (
-                    <div key={c.country} className="p-2 rounded-md bg-muted/30 text-center">
-                      <p className="text-xs text-muted-foreground">{c.country}</p>
-                      <p className="text-sm font-semibold">{c.count}</p>
-                      <p className="text-[10px] text-muted-foreground">{formatContractValue(c.contractValue)}</p>
+      <div>
+        <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+          <Target className="w-5 h-5 text-primary" />
+          The Opportunity
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="opportunity-kpis">
+          <Card className="border-2 border-blue-200 dark:border-blue-800" data-testid="kpi-market">
+            <CardContent className="p-5">
+              <p className="text-sm text-muted-foreground mb-1">Influenceable Market</p>
+              <p className="text-3xl font-bold text-blue-600" data-testid="text-market-value">${marketOpportunity.influenceableMarketM}M</p>
+              <p className="text-xs text-muted-foreground mt-1">{marketOpportunity.marketGrowthTo530M}</p>
+              <p className="text-xs text-muted-foreground">of ${(marketOpportunity.totalSAPMarketM / 1000).toFixed(1)}B total SAP market</p>
+            </CardContent>
+          </Card>
+          <Card className="border-2 border-purple-200 dark:border-purple-800" data-testid="kpi-pipeline">
+            <CardContent className="p-5">
+              <p className="text-sm text-muted-foreground mb-1">3-Year Pipeline</p>
+              <p className="text-3xl font-bold text-purple-600" data-testid="text-pipeline-value">${gtmSummary.threeYearPipelineM}M</p>
+              <p className="text-xs text-muted-foreground mt-1">Y1: ${gtmSummary.pipelineY1M}M ({gtmSummary.blendedWinRatePct}% blended WR)</p>
+              <p className="text-xs text-muted-foreground">{gtmSummary.totalAccounts} target accounts</p>
+            </CardContent>
+          </Card>
+          <Card className="border-2 border-emerald-200 dark:border-emerald-800" data-testid="kpi-revenue">
+            <CardContent className="p-5">
+              <p className="text-sm text-muted-foreground mb-1">3-Year Expected Revenue</p>
+              <p className="text-3xl font-bold text-emerald-600" data-testid="text-revenue-value">${gtmSummary.threeYearRevenueM}M</p>
+              <p className="text-xs text-muted-foreground mt-1">Y1: ${gtmSummary.revenueY1M}M · 3Y ROI: {gtmSummary.roi3YPct}%</p>
+              <p className="text-xs text-muted-foreground">${gtmSummary.investmentY1K}K Y1 investment</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <div>
+        <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+          <Globe className="w-5 h-5 text-primary" />
+          Country Landscape
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="country-snapshot">
+          {countrySnapshot.map((c: any, i: number) => (
+            <Card key={c.country} data-testid={`card-country-${i}`}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-semibold">{c.country}</span>
+                  </div>
+                  <Badge variant="outline" className="text-[10px]">${c.marketSizeM}M market</Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mb-3">
+                  <div className="p-2 rounded bg-blue-50 dark:bg-blue-900/20 text-center">
+                    <p className="text-[10px] text-muted-foreground">Prospects</p>
+                    <p className="text-lg font-bold text-blue-600">{c.prospects}</p>
+                  </div>
+                  <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-900/20 text-center">
+                    <p className="text-[10px] text-muted-foreground">AMS</p>
+                    <p className="text-lg font-bold text-emerald-600">{c.amsAccounts}</p>
+                  </div>
+                </div>
+                <div className="space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Strategic</span>
+                    <span className="font-medium">{c.strategicAccounts} accounts</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Migration</span>
+                    <span className="font-medium">{c.migrationTargets} targets</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Pipeline</span>
+                    <span className="font-medium text-blue-600">${c.pipelineM}M</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Play</span>
+                    <span className="font-medium">{c.playName}</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+          <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+            <Layers className="w-5 h-5 text-primary" />
+            Capability vs Market Demand
+          </h2>
+          <Card data-testid="card-alignment">
+            <CardContent className="p-4">
+              <div className="space-y-3">
+                {strategicAlignment.map((sa: any, i: number) => (
+                  <div key={sa.area} className="space-y-1.5" data-testid={`alignment-${i}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">{sa.area}</span>
+                      <div className="flex items-center gap-2">
+                        <Badge className={`text-[10px] ${alignmentColors[sa.alignment] || ""}`}>
+                          {sa.alignment}
+                        </Badge>
+                        <span className="text-[10px] text-muted-foreground">{sa.action}</span>
+                      </div>
                     </div>
-                  ))}
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                        <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${sa.demandIntensity}%` }} />
+                      </div>
+                      <span className="text-[10px] text-blue-600 w-6 text-right">{sa.demandIntensity}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                        <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${sa.nttCapabilityScore}%` }} />
+                      </div>
+                      <span className="text-[10px] text-emerald-600 w-6 text-right">{sa.nttCapabilityScore}</span>
+                    </div>
+                    <div className="flex justify-between text-[10px] text-muted-foreground">
+                      <span>{sa.matchingProspects} prospects · {sa.marketGrowthPct}% growth</span>
+                      <span>Gap: {sa.gap > 0 ? "+" : ""}{sa.gap}</span>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center gap-4 pt-2 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-1"><div className="w-3 h-1.5 rounded bg-blue-500" /> Demand Intensity</div>
+                  <div className="flex items-center gap-1"><div className="w-3 h-1.5 rounded bg-emerald-500" /> NTT Capability (CSI)</div>
                 </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+            </CardContent>
+          </Card>
+        </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card data-testid="chart-country-breakdown">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Globe className="w-4 h-4 text-muted-foreground" />
-              SAP Prospects by Country
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={summary.countryBreakdown} barGap={4}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis dataKey="country" tick={{ fontSize: 12 }} className="fill-muted-foreground" />
-                  <YAxis tick={{ fontSize: 12 }} className="fill-muted-foreground" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Bar dataKey="migrationTarget" name="Migration Target" fill={COLORS[0]} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="managedServices" name="Managed Services" fill={COLORS[1]} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card data-testid="chart-migration-distribution">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-muted-foreground" />
-              SAP Migration Status Distribution
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={migrationData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={3}
-                    dataKey="value"
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    labelLine={false}
-                  >
-                    {migrationData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
+        <div>
+          <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-primary" />
+            3-Year Revenue Trajectory
+          </h2>
+          <Card data-testid="card-roadmap">
+            <CardContent className="p-4">
+              <div className="h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={roadmapData} barGap={8}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                    <XAxis dataKey="label" tick={{ fontSize: 12 }} className="fill-muted-foreground" />
+                    <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" tickFormatter={(v: number) => `$${v}M`} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }}
+                      formatter={(value: number, name: string) => [`$${value}M`, name === "pipelineM" ? "Pipeline" : "Revenue"]}
+                    />
+                    <Bar dataKey="pipelineM" name="pipelineM" fill="hsl(211, 100%, 45%)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="revenueM" name="revenueM" fill="hsl(150, 60%, 40%)" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="grid grid-cols-3 gap-2 mt-3">
+                {roadmapData.map((fy: any, i: number) => {
+                  const textColor = i === 0 ? "text-blue-600" : i === 1 ? "text-emerald-600" : "text-purple-600";
+                  return (
+                    <div key={fy.year} className="text-center p-2 rounded bg-muted/30">
+                      <p className={`text-xs font-semibold ${textColor}`}>{fy.year}</p>
+                      <p className="text-xs text-muted-foreground">${fy.pipelineM}M → ${fy.revenueM}M</p>
+                      <p className="text-[10px] text-muted-foreground">{fy.winRatePct}% WR</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card data-testid="chart-industry-breakdown">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium">Top Industries by Prospect Count</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={summary.industryBreakdown.slice(0, 10)} layout="vertical" margin={{ left: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis type="number" tick={{ fontSize: 11 }} className="fill-muted-foreground" />
-                  <YAxis dataKey="industry" type="category" tick={{ fontSize: 11 }} width={150} className="fill-muted-foreground" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar dataKey="total" name="Total Prospects" fill={COLORS[0]} radius={[0, 4, 4, 0]} />
-                  <Bar dataKey="migrationTarget" name="Migration Targets" fill={COLORS[1]} radius={[0, 4, 4, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
+        <div>
+          <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-primary" />
+            GTM Investment Case
+          </h2>
+          <Card data-testid="card-investment">
+            <CardContent className="p-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+                <div className="p-3 rounded-md bg-muted/50">
+                  <p className="text-[10px] text-muted-foreground">Y1 Investment</p>
+                  <p className="text-lg font-bold">${gtmSummary.investmentY1K}K</p>
+                  <p className="text-[10px] text-muted-foreground">{gtmSummary.headcount} headcount</p>
+                </div>
+                <div className="p-3 rounded-md bg-blue-50 dark:bg-blue-900/20">
+                  <p className="text-[10px] text-muted-foreground">Y1 Pipeline</p>
+                  <p className="text-lg font-bold text-blue-600">${gtmSummary.pipelineY1M}M</p>
+                  <p className="text-[10px] text-muted-foreground">{gtmSummary.totalAccounts} accounts</p>
+                </div>
+                <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-900/20">
+                  <p className="text-[10px] text-muted-foreground">Y1 Revenue</p>
+                  <p className="text-lg font-bold text-emerald-600">${gtmSummary.revenueY1M}M</p>
+                  <p className="text-[10px] text-muted-foreground">{gtmSummary.blendedWinRatePct}% win rate</p>
+                </div>
+                <div className="p-3 rounded-md bg-primary/5">
+                  <p className="text-[10px] text-muted-foreground">Y1 ROI</p>
+                  <p className="text-lg font-bold text-primary">{gtmSummary.roiY1Pct}%</p>
+                  <p className="text-[10px] text-muted-foreground">3Y: {gtmSummary.roi3YPct}%</p>
+                </div>
+              </div>
+              <div className="mt-3 p-2 rounded bg-muted/30 text-center">
+                <p className="text-xs text-muted-foreground">
+                  {gtmSummary.competitorsExcluded} competitor accounts excluded · SAP install base only · NTT FY starts April
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card data-testid="chart-ntt-relationship">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium">NTT DATA Relationship Status</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={nttRelationshipData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={3}
-                    dataKey="value"
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    labelLine={false}
-                  >
-                    {nttRelationshipData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="space-y-2 mt-4">
-              {summary.countryBreakdown.map((c: any) => (
-                <div key={c.country} className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">{c.country}</span>
-                  <div className="flex items-center gap-3">
-                    <span className="font-medium">{c.nttCustomer} existing</span>
-                    <ArrowRight className="w-3 h-3 text-muted-foreground" />
-                    <span className="text-muted-foreground">{c.newName} new</span>
+        <div>
+          <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+            <Target className="w-5 h-5 text-primary" />
+            Account Targeting
+          </h2>
+          <Card data-testid="card-targeting">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-6">
+                <div className="w-40 h-40 shrink-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={tierData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={35}
+                        outerRadius={60}
+                        paddingAngle={3}
+                        dataKey="value"
+                      >
+                        {tierData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.fill} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex-1 space-y-2">
+                  {tierData.map((t: any) => (
+                    <div key={t.name} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: t.fill }} />
+                        <span>{t.name}</span>
+                      </div>
+                      <span className="font-medium">{t.value}</span>
+                    </div>
+                  ))}
+                  <div className="pt-2 border-t space-y-1">
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Prospects</span>
+                      <span className="font-medium">{gtmSummary.totalProspectAccounts}</span>
+                    </div>
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>AMS Upsell</span>
+                      <span className="font-medium">{gtmSummary.totalAmsAccounts}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span>Total Target Accounts</span>
+                      <span className="font-bold">{gtmSummary.totalAccounts}</span>
+                    </div>
                   </div>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Target className="w-3 h-3" />
+                    <span>{marketOpportunity.migrationTargets} migration targets ({marketOpportunity.migrationPct}%)</span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <div>
+        <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+          <Award className="w-5 h-5 text-primary" />
+          Key Differentiators
+        </h2>
+        <Card data-testid="card-awards">
+          <CardContent className="p-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+              {companySnapshot.awards.map((award: string, i: number) => (
+                <div key={i} className="flex items-start gap-2 p-2 rounded bg-muted/30" data-testid={`award-${i}`}>
+                  <Award className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <span className="text-xs">{award}</span>
                 </div>
               ))}
             </div>
@@ -337,31 +386,72 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <Card data-testid="card-customer-industries">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-medium">NTT DATA Existing Customer Base - Industry Distribution</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={summary.customerIndustries.slice(0, 12)} margin={{ bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                <XAxis dataKey="industry" tick={{ fontSize: 10, angle: -35, textAnchor: "end" }} className="fill-muted-foreground" interval={0} />
-                <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "6px",
-                    fontSize: "12px",
-                  }}
-                />
-                <Bar dataKey="count" name="Customers" fill={COLORS[3]} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
+      <div>
+        <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+          <Zap className="w-5 h-5 text-primary" />
+          Top Service Capabilities (CSI Score)
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="top-capabilities">
+          {topCapabilities.map((cap: any, i: number) => (
+            <Card key={cap.service} data-testid={`cap-${i}`}>
+              <CardContent className="p-4 text-center">
+                <p className="text-xs text-muted-foreground mb-2 min-h-[2rem] flex items-center justify-center">{cap.service}</p>
+                <p className="text-2xl font-bold text-primary">{cap.score}</p>
+                <p className="text-[10px] text-muted-foreground mt-1">{cap.marketDemand} prospects · {cap.existingBase} customers</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="nav-ctas">
+        <Link href="/capabilities">
+          <Card className="cursor-pointer hover:border-primary/50 transition-colors group" data-testid="link-capabilities">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between mb-2">
+                <Shield className="w-5 h-5 text-primary" />
+                <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+              </div>
+              <h3 className="text-sm font-semibold mb-1">Capabilities Deep Dive</h3>
+              <p className="text-xs text-muted-foreground">
+                CSI, ISI, GSI scoring · Competitive matrix · AI platform maturity · Service portfolio analysis
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/market-analysis">
+          <Card className="cursor-pointer hover:border-primary/50 transition-colors group" data-testid="link-market">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between mb-2">
+                <Globe className="w-5 h-5 text-primary" />
+                <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+              </div>
+              <h3 className="text-sm font-semibold mb-1">SAP Market Analysis</h3>
+              <p className="text-xs text-muted-foreground">
+                $2.6B market sizing · Demand areas · Country deep dives · Strategic focus areas · Service revenue potential
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/gtm-plan">
+          <Card className="cursor-pointer hover:border-primary/50 transition-colors group" data-testid="link-gtm">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between mb-2">
+                <TrendingUp className="w-5 h-5 text-primary" />
+                <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+              </div>
+              <h3 className="text-sm font-semibold mb-1">Go-to-Market Plan</h3>
+              <p className="text-xs text-muted-foreground">
+                3-tier targeting · AMS upsell · 12-quarter waterfall · Country plays · Sales effort model · ROI
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
+      </div>
+
+      <p className="text-[10px] text-muted-foreground text-center">
+        Source: {data.metadata.dataSource} · Generated {new Date(data.metadata.generatedAt).toLocaleDateString()}
+      </p>
     </div>
   );
 }

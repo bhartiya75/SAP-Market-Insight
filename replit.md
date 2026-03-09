@@ -9,7 +9,7 @@ Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, foc
 - **Data**: Excel files parsed via `xlsx` package + PPTX file parsed via ZIP/XML extraction from `attached_assets/` directory
 
 ## Pipeline (9 Stages)
-1. Executive Summary (`/`) - Dashboard with KPIs, charts, AMS overview, country breakdown
+1. Executive Summary (`/`) - Unified overview pulling from Capabilities + Market Analysis + GTM Plan with consistent numbers
 2. NTT DATA Capabilities (`/capabilities`) - Strategic capability analysis with CSI, competitive positioning, AI spotlight
 3. Existing Customers (`/customers`) - NTT DATA customer base from Mining Meister export
 4. AMS Install Base (`/ams-customers`) - NTT AMS customer GTM motion data (397 customers, 271 SAP matched)
@@ -29,7 +29,7 @@ Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, foc
 
 ## Key Files
 - `server/data/parseExcel.ts` - Excel/PPTX parsing, AMS extraction, analytics generation
-- `server/routes.ts` - API endpoints (dashboard/summary, prospects, customers, ams-customers, capabilities, capabilities/analysis, market-analysis, market-analysis/strategic, gtm-plan, opportunities)
+- `server/routes.ts` - API endpoints (executive-summary, dashboard/summary, prospects, customers, ams-customers, capabilities, capabilities/analysis, market-analysis, market-analysis/strategic, gtm-plan, opportunities)
 - `client/src/App.tsx` - Root with sidebar + routing (9 routes)
 - `client/src/components/app-sidebar.tsx` - 9-stage pipeline navigation
 - `client/src/pages/*.tsx` - All 8 page components
@@ -178,6 +178,26 @@ NTT DATA fiscal year starts April. 12 quarters from Q1 FY26 (Apr '26) to Q4 FY28
 6. Customer Outreach Playbook (step-by-step timeline, Expand vs Acquire tracks)
 7. 3-Year Pipeline Roadmap (annual summary cards FY26/27/28, 12-quarter bar + area charts, quarterly detail cards per FY)
 8. Investment vs Return (Y1 + 3-year cumulative ROI with 14 metrics)
+
+## Executive Summary Page (`/api/executive-summary`)
+Unified endpoint pulling from all three data pillars with identical scoring/filtering logic to detail pages.
+
+### Data Consistency
+- Uses the same competitor exclusion, 6-factor scoring, tier thresholds, deal sizes, and win rates as GTM Plan
+- Pipeline/revenue/ROI numbers verified to match GTM Plan endpoint exactly: $169.1M Y1 pipeline, $57M Y1 revenue, $811.7M 3Y pipeline, $316M 3Y revenue, 781% Y1 ROI, 1336% 3Y ROI
+- CSI scores from Capabilities analysis, demand intensity from Market Analysis strategic endpoint
+
+### Page Sections
+1. Company Snapshot strip (revenue, employees, consultants, partner status, global reach)
+2. The Opportunity (3 large KPIs: $447.9M influenceable market, $811.7M 3Y pipeline, $316M 3Y revenue)
+3. Country Landscape (4 cards: prospects, AMS, strategic accounts, pipeline, market size, play name)
+4. Capability vs Market Demand (5 strategic areas with demand intensity vs NTT CSI bars, alignment status)
+5. 3-Year Revenue Trajectory (bar chart FY26/27/28 + summary cards)
+6. GTM Investment Case (4 metrics: investment, pipeline, revenue, ROI)
+7. Account Targeting (tier distribution donut + prospect/AMS split)
+8. Key Differentiators (5 awards)
+9. Top Service Capabilities (5 CSI scores)
+10. Navigation CTAs (links to Capabilities, Market Analysis, GTM Plan)
 
 ## Capabilities Page Sections
 1. Company Snapshot (condensed overview)
