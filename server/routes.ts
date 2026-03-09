@@ -2,6 +2,10 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { parseAllProspects, parseNTTCustomers, parseAMSCustomers, generateAnalytics } from "./data/parseExcel";
 import type { ProspectRecord, CustomerRecord, AMSCustomerRecord } from "./data/parseExcel";
+import OpenAI from "openai";
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const insightsCache = new Map<string, any>();
 
 let cachedProspects: ReturnType<typeof parseAllProspects> | null = null;
 let cachedCustomers: ReturnType<typeof parseNTTCustomers> | null = null;
@@ -76,7 +80,18 @@ export async function registerRoutes(
   app.get("/api/customers", (req, res) => {
     try {
       let customers = getCustomers();
-      const { industry, search, tshirtSize } = req.query;
+      const { industry, search, tshirtSize, showAll } = req.query;
+
+      const excludeKeywords = ["ntt ", "ntt data", "ntt australia", "ntt singapore", "ntt (", "pt ntt", "sap australia", "sap asia"];
+      customers = customers.filter(c => {
+        const n = c.groupName.toLowerCase();
+        return !excludeKeywords.some(kw => n.includes(kw));
+      });
+
+      if (showAll !== "true") {
+        const xlSizes = ["07: XL", "08: XXL", "09: XXXL"];
+        customers = customers.filter(c => xlSizes.some(s => c.tshirtSize.includes(s)));
+      }
 
       if (industry && industry !== "all") {
         customers = customers.filter(c => c.industryGroup === industry || c.industry === industry);
@@ -91,6 +106,9 @@ export async function registerRoutes(
           c.industry.toLowerCase().includes(s)
         );
       }
+
+      customers.sort((a, b) => (b.revenue || 0) - (a.revenue || 0));
+
       res.json({
         total: customers.length,
         data: customers,
@@ -104,6 +122,12 @@ export async function registerRoutes(
     try {
       let ams = getAMSCustomers();
       const { country, customerSegment, moveAccount, pipelineSAPCRM, category, search } = req.query;
+
+      const excludeAmsKeywords = ["ntt ", "ntt data", "ntt australia", "ntt singapore", "ntt (", "pt ntt", "sap australia", "sap asia", "sap se", "sap application management"];
+      ams = ams.filter(a => {
+        const n = a.nttCustomerName.toLowerCase();
+        return !excludeAmsKeywords.some(kw => n.includes(kw));
+      });
 
       if (country && country !== "all") {
         ams = ams.filter(a => a.country === country);
@@ -147,6 +171,54 @@ export async function registerRoutes(
       });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/customers/insights", async (req, res) => {
+    try {
+      const { companyName, industry, country, revenue, employees, context, segment, contractValue, cloudStatus } = req.body;
+      if (!companyName) return res.status(400).json({ error: "companyName required" });
+
+      const cacheKey = `${companyName}::${context || "customer"}`;
+      if (insightsCache.has(cacheKey)) {
+        return res.json(insightsCache.get(cacheKey));
+      }
+
+      const revenueStr = revenue ? (revenue >= 1e9 ? `$${(revenue/1e9).toFixed(1)}B` : revenue >= 1e6 ? `$${(revenue/1e6).toFixed(0)}M` : `$${(revenue/1e3).toFixed(0)}K`) : "unknown";
+      const contextInfo = context === "ams"
+        ? `This is an existing NTT DATA AMS (Application Management Services) customer. ${segment ? `Segment: ${segment}.` : ""} ${contractValue ? `AMS contract value: €${contractValue.toLocaleString()}.` : ""} ${cloudStatus ? `Cloud migration status: ${cloudStatus}.` : ""} Country: ${country || "APAC"}.`
+        : `This is an existing NTT DATA SAP customer. Industry: ${industry || "unknown"}. Revenue: ${revenueStr}. Employees: ${employees || "unknown"}. Location: ${country || "APAC"}.`;
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        max_completion_tokens: 800,
+        messages: [
+          {
+            role: "system",
+            content: "You are an SAP consulting strategist at NTT DATA Business Solutions. Provide concise, actionable insights for re-engaging existing customers. Focus on SAP-specific opportunities. Return valid JSON only, no markdown."
+          },
+          {
+            role: "user",
+            content: `Analyze "${companyName}" for SAP re-engagement opportunities.
+${contextInfo}
+
+Return JSON with these fields:
+- "sapLandscape": (string, 1-2 sentences) Likely current SAP landscape and challenges for a company of this profile
+- "opportunities": (array of 3-4 strings) Specific SAP transformation opportunities (e.g., S/4HANA migration, RISE with SAP, BTP extensions, SuccessFactors, Analytics, Sustainability)
+- "engagementApproach": (string, 1-2 sentences) Recommended NTT DATA approach to re-engage this customer
+- "industryTrends": (string, 1-2 sentences) Key SAP-related industry trends relevant to this company`
+          }
+        ],
+        response_format: { type: "json_object" },
+      });
+
+      const content = completion.choices[0]?.message?.content || "{}";
+      const insights = JSON.parse(content);
+      insightsCache.set(cacheKey, insights);
+      res.json(insights);
+    } catch (e: any) {
+      console.error("OpenAI insights error:", e.message);
+      res.status(500).json({ error: "Failed to generate insights" });
     }
   });
 

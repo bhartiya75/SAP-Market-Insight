@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -9,12 +9,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import {
-  Search, Filter, Download, Server, Cloud, CloudOff, Users, DollarSign, LinkIcon,
+  Search, Filter, Download, Server, Cloud, CloudOff, Users, DollarSign, Sparkles, Loader2, ChevronDown, ChevronUp, Target, TrendingUp, Lightbulb, BarChart3, Globe, Link2,
 } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
 
 function formatContractValue(value: number): string {
   if (!value || value <= 0) return "-";
@@ -25,21 +22,46 @@ function formatContractValue(value: number): string {
 
 export default function AMSCustomers() {
   const [country, setCountry] = useState("all");
-  const [customerSegment, setCustomerSegment] = useState("all");
   const [category, setCategory] = useState("all");
-  const [moveAccount, setMoveAccount] = useState("all");
   const [search, setSearch] = useState("");
+  const [expandedCard, setExpandedCard] = useState<string | null>(null);
+  const [insights, setInsights] = useState<Record<string, any>>({});
+  const [loadingInsight, setLoadingInsight] = useState<string | null>(null);
 
   const queryParams = new URLSearchParams();
   if (country !== "all") queryParams.set("country", country);
-  if (customerSegment !== "all") queryParams.set("customerSegment", customerSegment);
   if (category !== "all") queryParams.set("category", category);
-  if (moveAccount !== "all") queryParams.set("moveAccount", moveAccount);
   if (search) queryParams.set("search", search);
 
   const { data, isLoading } = useQuery<any>({
     queryKey: ["/api/ams-customers", `?${queryParams.toString()}`],
   });
+
+  const fetchInsight = async (customer: any) => {
+    const key = customer.nttCustomerName;
+    if (insights[key]) {
+      setExpandedCard(expandedCard === key ? null : key);
+      return;
+    }
+    setExpandedCard(key);
+    setLoadingInsight(key);
+    try {
+      const result = await apiRequest("POST", "/api/customers/insights", {
+        companyName: customer.nttCustomerName,
+        country: customer.country,
+        context: "ams",
+        segment: customer.customerSegment,
+        contractValue: customer.amsContractValue,
+        cloudStatus: customer.moveToCloud === "Yes" ? "migrated to cloud" : "on-premise",
+      });
+      const data = await result.json();
+      setInsights(prev => ({ ...prev, [key]: data }));
+    } catch {
+      setInsights(prev => ({ ...prev, [key]: { error: true } }));
+    } finally {
+      setLoadingInsight(null);
+    }
+  };
 
   const handleExport = () => {
     if (!data?.data) return;
@@ -60,13 +82,15 @@ export default function AMSCustomers() {
     URL.revokeObjectURL(url);
   };
 
+  const amsData = data?.data || [];
+
   return (
     <div className="p-6 space-y-5" data-testid="ams-customers-page">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">AMS Install Base</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            NTT DATA AMS customer base - SAP IB matched analysis with GTM motion
+            NTT DATA AMS customer portfolio — SAP IB matched with GTM motion insights
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={handleExport} data-testid="button-export-ams">
@@ -97,7 +121,7 @@ export default function AMSCustomers() {
                 <div>
                   <p className="text-sm text-muted-foreground mb-1">Total Contract Value</p>
                   <p className="text-2xl font-semibold">{formatContractValue(data.totalContractValue)}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Combined AMS contract value</p>
+                  <p className="text-xs text-muted-foreground mt-1">Combined AMS contracts</p>
                 </div>
                 <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
                   <DollarSign className="w-5 h-5 text-primary" />
@@ -109,7 +133,7 @@ export default function AMSCustomers() {
             <CardContent className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm text-muted-foreground mb-1">Cloud Migration Status</p>
+                  <p className="text-sm text-muted-foreground mb-1">Cloud Migration</p>
                   <div className="flex items-center gap-3 mt-1">
                     <div className="flex items-center gap-1">
                       <Cloud className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
@@ -120,7 +144,7 @@ export default function AMSCustomers() {
                       <span className="text-lg font-semibold text-yellow-600 dark:text-yellow-400">{data.summary.notMovedToCloud}</span>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">Moved vs not moved to cloud</p>
+                  <p className="text-xs text-muted-foreground mt-1">Cloud vs on-premise</p>
                 </div>
                 <div className="w-10 h-10 rounded-md bg-green-500/10 flex items-center justify-center shrink-0">
                   <Cloud className="w-5 h-5 text-green-600 dark:text-green-400" />
@@ -132,18 +156,18 @@ export default function AMSCustomers() {
             <CardContent className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm text-muted-foreground mb-1">Customer Segments</p>
+                  <p className="text-sm text-muted-foreground mb-1">Segments & Pipeline</p>
                   <div className="flex items-center gap-3 mt-1">
                     <div>
                       <span className="text-lg font-semibold">{data.summary.enterprise}</span>
-                      <span className="text-xs text-muted-foreground ml-1">Enterprise</span>
+                      <span className="text-xs text-muted-foreground ml-1">Ent</span>
                     </div>
                     <div>
                       <span className="text-lg font-semibold">{data.summary.corporate}</span>
-                      <span className="text-xs text-muted-foreground ml-1">Corporate</span>
+                      <span className="text-xs text-muted-foreground ml-1">Corp</span>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">Pipeline: {data.summary.withPipeline} active</p>
+                  <p className="text-xs text-muted-foreground mt-1">{data.summary.withPipeline} active pipeline</p>
                 </div>
                 <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5 text-primary" />
@@ -169,7 +193,7 @@ export default function AMSCustomers() {
               />
             </div>
             <Select value={country} onValueChange={setCountry}>
-              <SelectTrigger className="w-[150px]">
+              <SelectTrigger className="w-[150px]" data-testid="select-country">
                 <SelectValue placeholder="Country" />
               </SelectTrigger>
               <SelectContent>
@@ -183,7 +207,7 @@ export default function AMSCustomers() {
               </SelectContent>
             </Select>
             <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="w-[150px]">
+              <SelectTrigger className="w-[150px]" data-testid="select-category">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent>
@@ -192,108 +216,164 @@ export default function AMSCustomers() {
                 <SelectItem value="NTT Unique">NTT Unique</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={customerSegment} onValueChange={setCustomerSegment}>
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Segment" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Segments</SelectItem>
-                <SelectItem value="Enterprise">Enterprise</SelectItem>
-                <SelectItem value="Corporate">Corporate</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={moveAccount} onValueChange={setMoveAccount}>
-              <SelectTrigger className="w-[160px]">
-                <SelectValue placeholder="Move Account" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="Yes">Move Account</SelectItem>
-                <SelectItem value="No">Not Move Account</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
         </CardContent>
       </Card>
 
       {isLoading ? (
-        <Card>
-          <CardContent className="p-4">
-            <Skeleton className="h-96 w-full" />
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Card key={i}><CardContent className="p-5"><Skeleton className="h-40 w-full" /></CardContent></Card>
+          ))}
+        </div>
       ) : (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <LinkIcon className="w-4 h-4 text-muted-foreground" />
-              {data?.total || 0} AMS Customers
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <ScrollArea className="h-[600px]">
-              <div className="overflow-x-auto">
-              <Table className="min-w-[1100px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="sticky top-0 bg-card z-10 min-w-[200px]">NTT Customer</TableHead>
-                    <TableHead className="sticky top-0 bg-card z-10 min-w-[180px]">SAP Customer</TableHead>
-                    <TableHead className="sticky top-0 bg-card z-10">Country</TableHead>
-                    <TableHead className="sticky top-0 bg-card z-10">Category</TableHead>
-                    <TableHead className="sticky top-0 bg-card z-10">Segment</TableHead>
-                    <TableHead className="sticky top-0 bg-card z-10">Move Acct</TableHead>
-                    <TableHead className="sticky top-0 bg-card z-10">Cloud</TableHead>
-                    <TableHead className="sticky top-0 bg-card z-10">Pipeline</TableHead>
-                    <TableHead className="sticky top-0 bg-card z-10 text-right">Contract Value</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data?.data?.map((a: any, i: number) => (
-                    <TableRow key={i} data-testid={`row-ams-${i}`}>
-                      <TableCell className="font-medium text-sm">{a.nttCustomerName}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{a.sapCustomerName || "-"}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs">{a.country}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={a.category === "Matched" ? "default" : "secondary"} className="text-xs">
-                          {a.category}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={a.customerSegment === "Enterprise" ? "default" : "outline"} className="text-xs">
-                          {a.customerSegment}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={a.moveAccount === "Yes" ? "default" : "outline"} className="text-xs">
-                          {a.moveAccount}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {a.moveToCloud === "Yes" ? (
-                          <Cloud className="w-4 h-4 text-green-600 dark:text-green-400" />
-                        ) : (
-                          <CloudOff className="w-4 h-4 text-muted-foreground" />
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={a.pipelineSAPCRM === "Yes" ? "default" : "outline"} className="text-xs">
-                          {a.pipelineSAPCRM}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right text-sm font-medium">
-                        {formatContractValue(a.amsContractValue)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              </div>
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="ams-grid">
+          {amsData.map((a: any, i: number) => {
+            const key = a.nttCustomerName;
+            const isExpanded = expandedCard === key;
+            const insight = insights[key];
+            const isLoadingThis = loadingInsight === key;
+
+            return (
+              <Card
+                key={i}
+                className="transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 border-border/60"
+                data-testid={`card-ams-${i}`}
+              >
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-semibold text-sm leading-tight truncate" data-testid={`text-ams-name-${i}`} title={a.nttCustomerName}>
+                        {a.nttCustomerName}
+                      </h3>
+                      {a.sapCustomerName && a.sapCustomerName !== a.nttCustomerName && (
+                        <div className="flex items-center gap-1 mt-1">
+                          <Link2 className="w-3 h-3 text-muted-foreground shrink-0" />
+                          <span className="text-[10px] text-muted-foreground truncate" title={a.sapCustomerName}>{a.sapCustomerName}</span>
+                        </div>
+                      )}
+                    </div>
+                    <Badge variant={a.category === "Matched" ? "default" : "secondary"} className="text-xs shrink-0" data-testid={`badge-category-${i}`}>
+                      {a.category === "Matched" ? "SAP Matched" : "NTT Unique"}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center gap-2 mb-3 flex-wrap">
+                    <Badge variant="outline" className="text-xs" data-testid={`badge-country-${i}`}>
+                      <Globe className="w-3 h-3 mr-1" />{a.country}
+                    </Badge>
+                    {a.customerSegment && a.customerSegment !== "Unknown" && (
+                      <Badge variant={a.customerSegment === "Enterprise" ? "default" : "outline"} className="text-xs">
+                        {a.customerSegment}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs mb-3">
+                    <div className="flex items-center gap-1.5">
+                      <DollarSign className="w-3 h-3 text-muted-foreground" />
+                      <span className="text-muted-foreground">Contract:</span>
+                      <span className="font-medium" data-testid={`text-contract-${i}`}>{formatContractValue(a.amsContractValue)}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {a.moveToCloud === "Yes" ? (
+                        <Cloud className="w-3 h-3 text-green-600 dark:text-green-400" />
+                      ) : (
+                        <CloudOff className="w-3 h-3 text-yellow-600 dark:text-yellow-400" />
+                      )}
+                      <span className="text-muted-foreground">Cloud:</span>
+                      <span className={`font-medium ${a.moveToCloud === "Yes" ? "text-green-600 dark:text-green-400" : "text-yellow-600 dark:text-yellow-400"}`}>
+                        {a.moveToCloud === "Yes" ? "Migrated" : "On-Prem"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <TrendingUp className="w-3 h-3 text-muted-foreground" />
+                      <span className="text-muted-foreground">Pipeline:</span>
+                      <Badge variant={a.pipelineSAPCRM === "Yes" ? "default" : "outline"} className="text-[10px] h-4 px-1.5">
+                        {a.pipelineSAPCRM === "Yes" ? "Active" : "None"}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Server className="w-3 h-3 text-muted-foreground" />
+                      <span className="text-muted-foreground">Move:</span>
+                      <Badge variant={a.moveAccount === "Yes" ? "default" : "outline"} className="text-[10px] h-4 px-1.5">
+                        {a.moveAccount === "Yes" ? "Yes" : "No"}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full text-xs"
+                    onClick={() => fetchInsight(a)}
+                    disabled={isLoadingThis}
+                    data-testid={`button-ams-insight-${i}`}
+                  >
+                    {isLoadingThis ? (
+                      <><Loader2 className="w-3 h-3 mr-1.5 animate-spin" />Analyzing...</>
+                    ) : isExpanded ? (
+                      <><ChevronUp className="w-3 h-3 mr-1.5" />Hide SAP Insights</>
+                    ) : (
+                      <><Sparkles className="w-3 h-3 mr-1.5" />Get SAP Insights</>
+                    )}
+                  </Button>
+
+                  {isExpanded && (
+                    <div className="mt-3 pt-3 border-t border-border/60 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200" data-testid={`panel-ams-insight-${i}`}>
+                      {isLoadingThis ? (
+                        <div className="space-y-2">
+                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-3/4" />
+                          <Skeleton className="h-4 w-5/6" />
+                        </div>
+                      ) : insight?.error ? (
+                        <p className="text-xs text-destructive">Failed to generate insights. Please try again.</p>
+                      ) : insight ? (
+                        <>
+                          <div>
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <Target className="w-3 h-3 text-primary" />
+                              <span className="text-xs font-semibold text-primary">SAP Landscape</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground leading-relaxed">{insight.sapLandscape}</p>
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-1.5 mb-1.5">
+                              <TrendingUp className="w-3 h-3 text-green-600 dark:text-green-400" />
+                              <span className="text-xs font-semibold text-green-600 dark:text-green-400">Opportunities</span>
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {insight.opportunities?.map((opp: string, oi: number) => (
+                                <Badge key={oi} variant="secondary" className="text-[10px] bg-green-500/10 text-green-700 dark:text-green-300 border-green-500/20">
+                                  {opp}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <Lightbulb className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">Engagement Approach</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground leading-relaxed">{insight.engagementApproach}</p>
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <BarChart3 className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                              <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">Industry Trends</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground leading-relaxed">{insight.industryTrends}</p>
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
       )}
     </div>
   );
