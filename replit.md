@@ -42,8 +42,9 @@ Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, foc
 
 ## Scoring Methodologies
 
-### Opportunity Score (Prospects)
+### Opportunity Score (Prospects — used in Opportunities page)
 Migration Target (+40) | Managed Services (+25) | SAP Install Base (+20, all qualify) | Existing NTT Customer (+15) | Revenue >$10B (+10) | Revenue >$1B (+5)
+Note: GTM Plan uses a refined 6-factor scoring (see Account Tiering & Scoring below) with continuous revenue + industry + country weights for finer granularity (37 distinct values vs 7)
 
 ### Capability Strength Index (CSI) — `/api/capabilities/analysis`
 Per service area: `CSI = (marketDemand/max × 0.4) + (existingBase/max × 0.3) + (amsPresence/max × 0.3)` normalized to 0-100
@@ -121,10 +122,18 @@ Maps each SAP demand area to NTT capability score → Opportunity Gap = demand -
 ### Competitor Exclusion
 IT consulting competitors are excluded from the prospect base: Deloitte, DXC, Capgemini, Accenture, Infosys, TCS, Cognizant, HCL Technologies, Tech Mahindra, Fujitsu, SAP SE. Exception: "Wipro Unza" (FMCG subsidiary) is kept.
 
-### Account Tiering
-- Tier 1 "Strategic" (score ≥ 60): High-touch direct sales, $500K-$2M deals, 9-month cycle, 35% win rate
-- Tier 2 "Growth" (score 40-59): Blended direct + partner, $200K-$500K deals, 6-month cycle, 25% win rate
-- Tier 3 "Nurture" (score < 40): Digital & event-led, $50K-$200K deals, 4-month cycle, 15% win rate
+### Account Tiering & Scoring
+Scoring (100-point scale, 37 distinct values):
+- Migration Target: +30 | Managed Services Potential: +18
+- SAP Install Base: +15 | NTT Existing Customer: +12
+- Revenue (continuous, 0-15): `min(15, round(log10(revenue) / log10(400B) × 15))` — logarithmic scale
+- Industry attractiveness (0-7): Mining/Energy=7, BFSI/Manufacturing=6, CPG=5, Retail/Auto/Pharma=4, Tech/Telco=3, Other=2
+- Country market weight (0-3): Indonesia=3, Australia/NZ=2, Malaysia=2, Singapore=1
+
+Tier thresholds:
+- Tier 1 "Strategic" (score ≥ 67): High-touch direct sales, $500K-$2M deals, 9-month cycle, 35% win rate (~30% of prospects)
+- Tier 2 "Growth" (score 47-66): Blended direct + partner, $200K-$500K deals, 6-month cycle, 25% win rate (~62% of prospects)
+- Tier 3 "Nurture" (score < 47): Digital & event-led, $50K-$200K deals, 4-month cycle, 15% win rate (~8% of prospects)
 - Pipeline formula: `accounts × avgDealSize = pipeline`
 - Top accounts sorted by score then revenue (higher revenue first as tiebreaker)
 

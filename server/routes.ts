@@ -696,20 +696,39 @@ export async function registerRoutes(
         formula: `Pipeline = ${amsInScope.length} AMS accounts × $250K avg upsell = $${amsUpsellPipelineM}M → expected rev $${amsExpectedRevenueM}M (45% win rate — warm relationship)`,
       };
 
+      const industryScores: Record<string, number> = {
+        "Mining": 7, "Energy & Utilities": 7, "Energy & Utility": 7, "Oil and Gas": 7, "Oil refining MNC, group sales": 6,
+        "BFSI": 6, "Banking": 6, "Discrete Manufacturing": 6, "Process Manufacturing": 6, "Manufacturing": 6,
+        "CPG": 5, "Consumer Products": 5, "FMCG subsidiary, Indian MNC\t": 5,
+        "Retail": 4, "Retail/Wholesale": 4, "Retail / Wholesale": 4, "Wholesale Distribution": 4,
+        "Automotive": 4, "Japanese automotive": 4, "Automotive MNC": 4,
+        "Pharma / Lifesciences": 4, "Pharma/Healthcare": 4,
+        "Public Sector": 4, "Tech/Telco/Media": 3, "Telecommunication": 3, "Electronics": 3,
+        "Logistics & Transportation": 3, "AVIATION": 3,
+        "Utilities": 5, "Engineering": 3, "Hospitality": 2,
+      };
+      const countryScores: Record<string, number> = {
+        "Indonesia": 3, "Australia/NZ": 2, "Malaysia": 2, "Singapore": 1,
+      };
+
       const scoredProspects = filteredProspects.map(p => {
         let score = 0;
-        if (p.migrationTarget === "Migration Target") score += 40;
-        if (p.migrationTarget === "Managed Services Potential") score += 25;
-        if (p.sapInstallBase === "Yes") score += 20;
-        if (p.nttCustomer === "Existing Customer") score += 15;
-        if (p.revenue > 10e9) score += 10;
-        else if (p.revenue > 1e9) score += 5;
+        if (p.migrationTarget === "Migration Target") score += 30;
+        if (p.migrationTarget === "Managed Services Potential") score += 18;
+        if (p.sapInstallBase === "Yes") score += 15;
+        if (p.nttCustomer === "Existing Customer") score += 12;
+        const rev = Math.max(p.revenue || 0, 1e6);
+        const revScore = Math.min(15, Math.round(Math.log10(rev) / Math.log10(400e9) * 15));
+        score += revScore;
+        const ind = p.broaderIndustry || p.industry || "";
+        score += industryScores[ind] || 2;
+        score += countryScores[p.country] || 1;
         return { ...p, score };
       });
 
-      const tier1 = scoredProspects.filter(p => p.score >= 60);
-      const tier2 = scoredProspects.filter(p => p.score >= 40 && p.score < 60);
-      const tier3 = scoredProspects.filter(p => p.score < 40);
+      const tier1 = scoredProspects.filter(p => p.score >= 67);
+      const tier2 = scoredProspects.filter(p => p.score >= 47 && p.score < 67);
+      const tier3 = scoredProspects.filter(p => p.score < 47);
 
       function tierStats(tierProspects: typeof scoredProspects, tierName: string, dealSizeMin: number, dealSizeMax: number, cycleMonths: number) {
         const avgScore = tierProspects.length > 0 ? Math.round(tierProspects.reduce((s, p) => s + p.score, 0) / tierProspects.length) : 0;
@@ -740,7 +759,7 @@ export async function registerRoutes(
           tier: tierName,
           count: tierProspects.length,
           avgScore,
-          scoreRange: tierName === "Strategic" ? "60-100" : tierName === "Growth" ? "40-59" : "0-39",
+          scoreRange: tierName === "Strategic" ? "67-100" : tierName === "Growth" ? "47-66" : "0-46",
           existingCustomers,
           netNew,
           migrationTargets,
@@ -793,9 +812,9 @@ export async function registerRoutes(
 
       const countryGTMPlays = ["Singapore", "Malaysia", "Indonesia", "Australia/NZ"].map(country => {
         const countryProspects = scoredProspects.filter(p => p.country === country);
-        const t1 = countryProspects.filter(p => p.score >= 60);
-        const t2 = countryProspects.filter(p => p.score >= 40 && p.score < 60);
-        const t3 = countryProspects.filter(p => p.score < 40);
+        const t1 = countryProspects.filter(p => p.score >= 67);
+        const t2 = countryProspects.filter(p => p.score >= 47 && p.score < 67);
+        const t3 = countryProspects.filter(p => p.score < 47);
         const migCount = countryProspects.filter(p => p.migrationTarget === "Migration Target").length;
         const nttCust = countryProspects.filter(p => p.nttCustomer === "Existing Customer").length;
         const amsInCountry = ams.filter(a => {
