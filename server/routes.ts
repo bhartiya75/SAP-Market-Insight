@@ -628,6 +628,344 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/market-analysis/strategic", (_req, res) => {
+    try {
+      const prospects = getProspects();
+      const customers = getCustomers();
+      const ams = getAMSCustomers();
+
+      const countryMarketData: Record<string, { marketSizeM: number; cagr: number; sapCustomers: string; keyDeals: string; sapExpansion: string }> = {
+        "Singapore": {
+          marketSizeM: 493,
+          cagr: 9.5,
+          sapCustomers: "~1,200 enterprise SAP customers",
+          keyDeals: "Regional HQs of MNCs, financial services, government",
+          sapExpansion: "S/4HANA Cloud already live; RISE adoption accelerating",
+        },
+        "Malaysia": {
+          marketSizeM: 350,
+          cagr: 10.0,
+          sapCustomers: "~800 enterprise SAP customers",
+          keyDeals: "Manufacturing, palm oil, banking, government modernization",
+          sapExpansion: "S/4HANA Cloud expanding 2025; strong manufacturing demand",
+        },
+        "Indonesia": {
+          marketSizeM: 575,
+          cagr: 11.0,
+          sapCustomers: "~1,500 enterprise SAP customers",
+          keyDeals: "Tigaraksa Satria, Pelindo Group, Bank Danamon, telcos",
+          sapExpansion: "S/4HANA Cloud expanding 2025; largest SEA economy",
+        },
+        "Australia/NZ": {
+          marketSizeM: 1200,
+          cagr: 8.2,
+          sapCustomers: "~3,000 enterprise SAP customers",
+          keyDeals: "Powerlink Queensland, Auckland Council, BHP, mining/resources",
+          sapExpansion: "Mature market; RISE with SAP deployments accelerating",
+        },
+      };
+
+      const demandAreas = [
+        {
+          area: "S/4HANA Migration",
+          sapDirection: "ECC end-of-support Dec 2027; extended to 2030 for premium; transition option 2031-2033 for RISE commitments by 2025",
+          marketGrowthPct: 25.9,
+          urgency: "Critical",
+          customerNeed: "Fast, low-risk migration paths — selective data transition preferred over rip-and-replace. 52% of APAC enterprises started in 2024.",
+          relevantIndustries: ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Automotive", "Pharma / Lifesciences", "Pharma/Healthcare", "Tech/Telco/Media", "Public Sector", "Others", "Banking", "Electronics", "Manufacturing", "Logistics & Transportation", "Professional Services", "Energy & Utility"],
+          nttServiceMap: "S/4HANA Transformation",
+        },
+        {
+          area: "RISE with SAP / Cloud ERP",
+          sapDirection: "Rebranded as SAP Cloud ERP Private Edition; modular SKU; 1:1 pricing for Dec 2025 signups; bundles BTP credits, Signavio, migration tools",
+          marketGrowthPct: 15.0,
+          urgency: "High",
+          customerNeed: "Single contract, CAPEX to OPEX shift, phased transformation. 69% of new APAC projects on cloud.",
+          relevantIndustries: ["Discrete Manufacturing", "Energy & Utilities", "CPG", "Tech/Telco/Media", "BFSI", "Retail/Wholesale", "Retail / Wholesale", "Retail"],
+          nttServiceMap: "RISE with SAP / Cloud",
+        },
+        {
+          area: "Clean Core & BTP Extensions",
+          sapDirection: "Minimize custom code in core ERP; move extensions to BTP side-by-side apps; quarterly cloud innovation cycles",
+          marketGrowthPct: 18.0,
+          urgency: "High",
+          customerNeed: "BTP usage now assumed by default. Cost control and governance are top concerns. Partners must explain consumption models.",
+          relevantIndustries: ["Tech/Telco/Media", "BFSI", "Discrete Manufacturing", "CPG"],
+          nttServiceMap: "SAP BTP & Integration",
+        },
+        {
+          area: "AI-First (SAP Joule & GenAI)",
+          sapDirection: "AI shifting from Q&A assistants to autonomous agents in 2026; Joule embedded across S/4HANA, SuccessFactors, BTP; AI Core + HANA Vector Engine",
+          marketGrowthPct: 36.9,
+          urgency: "High",
+          customerNeed: "Customers asking: what should we fix during migration so AI works later? Want AI baked into daily ops, not add-ons.",
+          relevantIndustries: ["Tech/Telco/Media", "BFSI", "Discrete Manufacturing", "CPG", "Energy & Utilities", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Banking"],
+          nttServiceMap: "Data & Analytics",
+        },
+        {
+          area: "Unified Data & Analytics",
+          sapDirection: "SAP Business Data Cloud + Microsoft Fabric zero-copy integration; SAP Datasphere mirroring; cross-platform analytics",
+          marketGrowthPct: 14.0,
+          urgency: "Medium",
+          customerNeed: "80% of enterprise data is unstructured. Customers want unified SAP + non-SAP data for AI and real-time insights.",
+          relevantIndustries: ["BFSI", "Tech/Telco/Media", "Discrete Manufacturing", "Energy & Utilities", "CPG", "Mining", "Retail/Wholesale", "Retail / Wholesale"],
+          nttServiceMap: "Microsoft Fabric & Data Platform",
+        },
+        {
+          area: "Industry Cloud Solutions",
+          sapDirection: "Vertical-specific SaaS solutions; industry editions for manufacturing, banking, pharma, healthcare, energy",
+          marketGrowthPct: 12.0,
+          urgency: "Medium",
+          customerNeed: "Customers want pre-built industry processes, not generic horizontal capability. Speed to value over customization.",
+          relevantIndustries: ["Discrete Manufacturing", "CPG", "BFSI", "Pharma / Lifesciences", "Pharma/Healthcare", "Energy & Utilities", "Energy & Utility", "Mining"],
+          nttServiceMap: "S/4HANA Transformation",
+        },
+        {
+          area: "Sustainability & ESG Reporting",
+          sapDirection: "SAP Sustainability Control Tower; Green Ledger; CSRD/ESRS compliance automation; carbon accounting",
+          marketGrowthPct: 20.0,
+          urgency: "Medium",
+          customerNeed: "Compliance-driven: EU CSRD effective 2024, APAC regulators following. ESG data integration with financials.",
+          relevantIndustries: ["Energy & Utilities", "Energy & Utility", "Mining", "Discrete Manufacturing", "CPG", "Public Sector"],
+          nttServiceMap: "Sustainability Solutions",
+        },
+        {
+          area: "Application Management & Optimization",
+          sapDirection: "Continuous optimization post-migration; managed services for hybrid landscapes; AIOps and proactive monitoring",
+          marketGrowthPct: 8.0,
+          urgency: "Ongoing",
+          customerNeed: "Post-migration support is 20-30% of total SAP spend. Customers want proactive optimization, not just break-fix.",
+          relevantIndustries: ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining"],
+          nttServiceMap: "Application Management Services",
+        },
+      ];
+
+      const scoredDemandAreas = demandAreas.map(da => {
+        const matchingProspects = prospects.filter(p => {
+          const ind = p.broaderIndustry || p.industry;
+          return da.relevantIndustries.includes(ind);
+        });
+        const migrationRelevant = matchingProspects.filter(p => p.migrationTarget === "Migration Target").length;
+        const nttCustomerRelevant = matchingProspects.filter(p => p.nttCustomer === "Existing Customer").length;
+
+        const demandIntensity = Math.round(
+          (matchingProspects.length / Math.max(prospects.length, 1)) * 100 * 0.3 +
+          (migrationRelevant / Math.max(matchingProspects.length, 1)) * 100 * 0.3 +
+          Math.min(da.marketGrowthPct / 40 * 100, 100) * 0.2 +
+          (da.urgency === "Critical" ? 100 : da.urgency === "High" ? 75 : da.urgency === "Medium" ? 50 : 30) * 0.2
+        );
+
+        return {
+          ...da,
+          matchingProspects: matchingProspects.length,
+          migrationRelevant,
+          nttCustomerRelevant,
+          demandIntensity: Math.min(demandIntensity, 100),
+          formula: `Demand = (prospects[${matchingProspects.length}]/${prospects.length} × 0.3) + (migRate[${migrationRelevant}/${matchingProspects.length}] × 0.3) + (growth[${da.marketGrowthPct}%/40] × 0.2) + (urgency[${da.urgency}] × 0.2) = ${Math.min(demandIntensity, 100)}/100`,
+        };
+      }).sort((a, b) => b.demandIntensity - a.demandIntensity);
+
+      const csiEndpoint = `/api/capabilities/analysis`;
+      let serviceScores: Record<string, number> = {};
+      try {
+        const capAnalysis = (() => {
+          const p = getProspects();
+          const c = getCustomers();
+          const a = getAMSCustomers();
+          const industryMap: Record<string, string[]> = {
+            "S/4HANA Transformation": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Automotive", "Pharma / Lifesciences", "Pharma/Healthcare", "Tech/Telco/Media", "Public Sector", "Others", "Banking", "Electronics", "Manufacturing", "Logistics & Transportation", "Professional Services", "Energy & Utility"],
+            "RISE with SAP / Cloud": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "Tech/Telco/Media", "BFSI", "Retail/Wholesale", "Retail / Wholesale", "Retail"],
+            "Application Management Services": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining"],
+            "SAP BTP & Integration": ["Tech/Telco/Media", "BFSI", "Discrete Manufacturing", "CPG"],
+            "SuccessFactors / HCM": ["BFSI", "Public Sector", "Discrete Manufacturing", "Energy & Utilities", "CPG"],
+            "Customer Experience / CX": ["Retail/Wholesale", "Retail / Wholesale", "Retail", "CPG", "BFSI", "Tech/Telco/Media"],
+            "Data & Analytics": ["BFSI", "Tech/Telco/Media", "Discrete Manufacturing", "Energy & Utilities", "CPG", "Mining"],
+            "Digital Supply Chain": ["Discrete Manufacturing", "CPG", "Automotive", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Mining"],
+            "Sustainability Solutions": ["Energy & Utilities", "Energy & Utility", "Mining", "Discrete Manufacturing", "CPG", "Public Sector"],
+            "Microsoft Fabric & Data Platform": ["BFSI", "Tech/Telco/Media", "Discrete Manufacturing", "Energy & Utilities", "CPG", "Retail/Wholesale", "Retail / Wholesale"],
+          };
+          const amsServiceWeights: Record<string, number> = {
+            "S/4HANA Transformation": 0.8, "RISE with SAP / Cloud": 0.6,
+            "Application Management Services": 1.0, "SAP BTP & Integration": 0.3,
+            "SuccessFactors / HCM": 0.2, "Customer Experience / CX": 0.2,
+            "Data & Analytics": 0.4, "Digital Supply Chain": 0.5,
+            "Sustainability Solutions": 0.15, "Microsoft Fabric & Data Platform": 0.35,
+          };
+          const amsCountriesInScope = ["Singapore", "Malaysia", "Indonesia", "Australia"];
+          const amsInScope = a.filter(x => x.category === "Matched" && amsCountriesInScope.includes(x.country));
+
+          const scores: Record<string, number> = {};
+          Object.entries(industryMap).forEach(([service, relIndustries]) => {
+            const marketDemand = p.filter(pr => relIndustries.includes(pr.broaderIndustry || pr.industry)).length;
+            const existingBase = c.filter(cu => relIndustries.some(ri => cu.industryGroup.toLowerCase().includes(ri.toLowerCase().split(" ")[0]))).length;
+            const sw = amsServiceWeights[service] || 0.3;
+            const amsPresence = Math.round(amsInScope.length * sw);
+            const normD = (marketDemand / Math.max(p.length, 1)) * 100;
+            const normB = (existingBase / Math.max(c.length, 1)) * 100;
+            const normA = (amsPresence / Math.max(a.length, 1)) * 100;
+            scores[service] = Math.min(Math.round((normD * 0.4) + (normB * 0.3) + (normA * 0.3)), 100);
+          });
+          return scores;
+        })();
+        serviceScores = capAnalysis;
+      } catch {}
+
+      const demandMapping = scoredDemandAreas.map(da => {
+        const nttScore = serviceScores[da.nttServiceMap] || 0;
+        const opportunityGap = da.demandIntensity - nttScore;
+        let alignment: string;
+        if (nttScore >= 50) alignment = "Strong";
+        else if (nttScore >= 30) alignment = "Moderate";
+        else alignment = "Developing";
+
+        return {
+          area: da.area,
+          demandIntensity: da.demandIntensity,
+          nttServiceMap: da.nttServiceMap,
+          nttCapabilityScore: nttScore,
+          alignment,
+          opportunityGap,
+          action: opportunityGap > 30 ? "Invest Heavily" :
+            opportunityGap > 15 ? "Accelerate" :
+            opportunityGap > 0 ? "Maintain & Grow" : "Leverage Leadership",
+          formula: `Gap = demand[${da.demandIntensity}] - capability[${nttScore}] = ${opportunityGap}`,
+        };
+      }).sort((a, b) => b.opportunityGap - a.opportunityGap);
+
+      const countryProspects = new Map<string, { total: number; migration: number; nttCustomer: number }>();
+      prospects.forEach(p => {
+        const entry = countryProspects.get(p.country) || { total: 0, migration: 0, nttCustomer: 0 };
+        entry.total++;
+        if (p.migrationTarget === "Migration Target") entry.migration++;
+        if (p.nttCustomer === "Existing Customer") entry.nttCustomer++;
+        countryProspects.set(p.country, entry);
+      });
+
+      const countryAMS = new Map<string, { count: number; value: number }>();
+      ams.forEach(a => {
+        const c = a.country === "Australia" ? "Australia/NZ" : a.country;
+        const entry = countryAMS.get(c) || { count: 0, value: 0 };
+        entry.count++;
+        entry.value += a.amsContractValue;
+        countryAMS.set(c, entry);
+      });
+
+      const countryMarketSizing = Object.entries(countryMarketData).map(([country, market]) => {
+        const cp = countryProspects.get(country) || { total: 0, migration: 0, nttCustomer: 0 };
+        const ca = countryAMS.get(country) || { count: 0, value: 0 };
+
+        const totalSAPCustomersEst = parseInt(market.sapCustomers.replace(/[^0-9]/g, "")) || 1000;
+        const prospectPenetration = Math.min(cp.total / totalSAPCustomersEst, 1);
+        const customerPenetration = Math.min(cp.nttCustomer / Math.max(cp.total, 1), 1);
+        const amsPenetration = Math.min(ca.count / totalSAPCustomersEst, 1);
+
+        const competitorsInCountry = country === "Australia/NZ" ? 5 : country === "Singapore" ? 4 : country === "Indonesia" ? 3 : 4;
+        const competitiveScore = Math.min((6 - competitorsInCountry) / 6, 1);
+
+        const captureRate = (prospectPenetration * 0.3) + (customerPenetration * 0.3) + (amsPenetration * 0.2) + (competitiveScore * 0.2);
+        const captureRatePct = Math.round(captureRate * 100 * 10) / 10;
+
+        const market2025 = market.marketSizeM;
+        const market2026 = Math.round(market2025 * (1 + market.cagr / 100));
+        const market2027 = Math.round(market2026 * (1 + market.cagr / 100));
+
+        const influenceable2025 = Math.round(market2025 * captureRate * 10) / 10;
+        const influenceable2026 = Math.round(market2026 * captureRate * 10) / 10;
+        const influenceable2027 = Math.round(market2027 * captureRate * 10) / 10;
+
+        return {
+          country,
+          marketSizeM2025: market2025,
+          marketSizeM2026: market2026,
+          marketSizeM2027: market2027,
+          cagr: market.cagr,
+          sapCustomers: market.sapCustomers,
+          keyDeals: market.keyDeals,
+          sapExpansion: market.sapExpansion,
+          nttProspects: cp.total,
+          nttMigrationTargets: cp.migration,
+          nttExistingCustomers: cp.nttCustomer,
+          amsAccounts: ca.count,
+          amsContractValue: ca.value,
+          captureRatePct,
+          influenceableM2025: influenceable2025,
+          influenceableM2026: influenceable2026,
+          influenceableM2027: influenceable2027,
+          formula: `Capture = (prospectPen[${cp.total}/${totalSAPCustomersEst}=${(prospectPenetration * 100).toFixed(1)}%] × 0.3) + (custPen[${cp.nttCustomer}/${cp.total}=${(customerPenetration * 100).toFixed(1)}%] × 0.3) + (amsPen[${ca.count}/${totalSAPCustomersEst}=${(amsPenetration * 100).toFixed(1)}%] × 0.2) + (compScore[(6-${competitorsInCountry})/6=${(competitiveScore * 100).toFixed(0)}%] × 0.2) = ${captureRatePct}% → $${influenceable2025.toFixed(1)}M of $${market2025}M (2025)`,
+        };
+      }).sort((a, b) => b.influenceableM2025 - a.influenceableM2025);
+
+      const totalMarket2025 = countryMarketSizing.reduce((s, c) => s + c.marketSizeM2025, 0);
+      const totalMarket2026 = countryMarketSizing.reduce((s, c) => s + c.marketSizeM2026, 0);
+      const totalMarket2027 = countryMarketSizing.reduce((s, c) => s + c.marketSizeM2027, 0);
+      const totalInfluenceable2025 = Math.round(countryMarketSizing.reduce((s, c) => s + c.influenceableM2025, 0) * 10) / 10;
+      const totalInfluenceable2026 = Math.round(countryMarketSizing.reduce((s, c) => s + c.influenceableM2026, 0) * 10) / 10;
+      const totalInfluenceable2027 = Math.round(countryMarketSizing.reduce((s, c) => s + c.influenceableM2027, 0) * 10) / 10;
+
+      const focusAreas = demandMapping
+        .map(dm => {
+          const demandArea = scoredDemandAreas.find(s => s.area === dm.area);
+          const marketRelevance = demandArea ? (demandArea.matchingProspects / Math.max(prospects.length, 1)) * 100 : 0;
+          const focusScore = Math.round(
+            (dm.demandIntensity * 0.4) + (Math.max(dm.opportunityGap, 0) * 0.3) + (marketRelevance * 0.3)
+          );
+          return {
+            area: dm.area,
+            focusScore: Math.min(focusScore, 100),
+            demandIntensity: dm.demandIntensity,
+            opportunityGap: dm.opportunityGap,
+            nttCapability: dm.nttCapabilityScore,
+            alignment: dm.alignment,
+            action: dm.action,
+            marketGrowth: demandArea?.marketGrowthPct || 0,
+            sapDirection: demandArea?.sapDirection || "",
+            formula: `Focus = (demand[${dm.demandIntensity}] × 0.4) + (gap[${Math.max(dm.opportunityGap, 0)}] × 0.3) + (marketRel[${Math.round(marketRelevance)}] × 0.3) = ${Math.min(focusScore, 100)}/100`,
+          };
+        })
+        .sort((a, b) => b.focusScore - a.focusScore)
+        .slice(0, 7);
+
+      const serviceRevenuePotential = scoredDemandAreas.map(da => {
+        const servicePct = da.matchingProspects / Math.max(prospects.length, 1);
+        const serviceMarket2025 = Math.round(totalMarket2025 * servicePct);
+        const serviceInfluenceable = Math.round(totalInfluenceable2025 * servicePct * 10) / 10;
+        return {
+          area: da.area,
+          serviceMarketM: serviceMarket2025,
+          influenceableM: serviceInfluenceable,
+          demandIntensity: da.demandIntensity,
+          formula: `ServiceTAM = totalMarket[$${totalMarket2025}M] × servicePct[${(servicePct * 100).toFixed(1)}%] = $${serviceMarket2025}M → influenceable $${serviceInfluenceable}M`,
+        };
+      });
+
+      res.json({
+        demandAreas: scoredDemandAreas,
+        demandMapping,
+        countryMarketSizing,
+        focusAreas,
+        serviceRevenuePotential,
+        revenueSummary: {
+          totalMarket2025: totalMarket2025,
+          totalMarket2026: totalMarket2026,
+          totalMarket2027: totalMarket2027,
+          totalInfluenceable2025: totalInfluenceable2025,
+          totalInfluenceable2026: totalInfluenceable2026,
+          totalInfluenceable2027: totalInfluenceable2027,
+          captureRateAvgPct: Math.round(countryMarketSizing.reduce((s, c) => s + c.captureRatePct, 0) / countryMarketSizing.length * 10) / 10,
+        },
+        metadata: {
+          totalProspects: prospects.length,
+          totalCustomers: customers.length,
+          totalAMS: ams.length,
+          marketDataSource: "Cognitive Market Research, Market Data Forecast, Business Research Insights (2024-2025 estimates)",
+          generatedAt: new Date().toISOString(),
+        },
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.get("/api/capabilities", (_req, res) => {
     res.json({
       companyOverview: {

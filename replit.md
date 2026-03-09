@@ -1,7 +1,7 @@
 # NTT DATA SAP Market Analysis Dashboard
 
 ## Overview
-Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, focused on Large Enterprise (LE) clients across Singapore, Malaysia, Indonesia, and ANZ (Australia/NZ). Filtered to show only SAP install base prospects.
+Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, focused on Large Enterprise (LE) clients across Singapore, Malaysia, Indonesia, and ANZ (Australia/NZ). Filtered to show only SAP install base prospects. Features strategic "outside-in" SAP market analysis with demand mapping, country market sizing in USD, and NTT influenceable revenue with auditable formulas.
 
 ## Architecture
 - **Frontend**: React + TypeScript, Vite, Tailwind CSS, Shadcn/UI, Recharts, Wouter routing
@@ -14,7 +14,7 @@ Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, foc
 3. Existing Customers (`/customers`) - NTT DATA customer base from Mining Meister export
 4. AMS Install Base (`/ams-customers`) - NTT AMS customer GTM motion data (397 customers, 271 SAP matched)
 5. SAP Prospects (`/prospects`) - SAP install base LE prospects across 4 focus countries
-6. SAP Market Analysis (`/market-analysis`) - TAM, SAP ecosystem trends, AMS cross-reference insights
+6. SAP Market Analysis (`/market-analysis`) - Outside-in strategic view: demand radar, country market sizing (USD), capability-to-demand mapping, influenceable revenue
 7. Opportunities (`/opportunities`) - Scored/ranked prospects with export capability
 8. ABM Targeting (`/abm-targeting`) - Export for Apollo.io and Clay.com workflows
 
@@ -28,7 +28,7 @@ Comprehensive SAP market analysis dashboard for NTT DATA Business Solutions, foc
 
 ## Key Files
 - `server/data/parseExcel.ts` - Excel/PPTX parsing, AMS extraction, analytics generation
-- `server/routes.ts` - API endpoints (dashboard/summary, prospects, customers, ams-customers, capabilities, capabilities/analysis, market-analysis, opportunities)
+- `server/routes.ts` - API endpoints (dashboard/summary, prospects, customers, ams-customers, capabilities, capabilities/analysis, market-analysis, market-analysis/strategic, opportunities)
 - `client/src/App.tsx` - Root with sidebar + routing (8 routes)
 - `client/src/components/app-sidebar.tsx` - 8-stage pipeline navigation
 - `client/src/pages/*.tsx` - All 8 page components
@@ -47,6 +47,7 @@ Migration Target (+40) | Managed Services (+25) | SAP Install Base (+20, all qua
 ### Capability Strength Index (CSI) — `/api/capabilities/analysis`
 Per service area: `CSI = (marketDemand/max × 0.4) + (existingBase/max × 0.3) + (amsPresence/max × 0.3)` normalized to 0-100
 - 10 service areas: S/4HANA, RISE/Cloud, AMS, BTP, SuccessFactors, CX, Analytics, Supply Chain, Sustainability, Microsoft Fabric
+- AMS service weights: AMS=1.0, S/4HANA=0.8, RISE=0.6, Supply Chain=0.5, Analytics=0.4, MS Fabric=0.35, BTP=0.3, CX/SuccessFactors=0.2, Sustainability=0.15
 
 ### Industry Strength Index (ISI)
 Per industry: `ISI = (prospectPool/max × 0.35) + (migrationRate × 0.35) + (customerBase/max × 0.3)` normalized to 0-100
@@ -66,6 +67,53 @@ Per service area vs Accenture, Deloitte, TCS, Infosys, Wipro, IBM: `AdvScore = (
 ### Strategic Focus Score
 `Focus = (advantageScore × 0.4) + (capabilityStrength × 0.3) + (industryDemand × 0.3)`
 - Recommendations: Defend & Scale / Invest to Win / Targeted Growth / Build Capability
+
+## SAP Market Analysis — Strategic ("Outside-In") View
+
+### SAP Customer Demand Radar (`/api/market-analysis/strategic`)
+8 demand areas scored by intensity from real prospect data:
+1. S/4HANA Migration (Critical) — ECC end-of-support Dec 2027
+2. RISE with SAP / Cloud ERP (High) — rebranded as SAP Cloud ERP Private Edition
+3. Clean Core & BTP Extensions (High) — minimize custom code
+4. AI-First / SAP Joule & GenAI (High) — shifting to autonomous agents 2026
+5. Unified Data & Analytics (Medium) — SAP + Microsoft Fabric zero-copy
+6. Industry Cloud Solutions (Medium) — vertical SaaS
+7. Sustainability & ESG Reporting (Medium) — CSRD compliance
+8. Application Management (Ongoing) — post-migration optimization
+
+Demand intensity formula: `(matchingProspects/total × 0.3) + (migrationRate × 0.3) + (marketGrowth/40 × 0.2) + (urgencyScore × 0.2)`
+
+### Country SAP Services Market Sizing
+- Singapore: $493M (2025), 9.5% CAGR
+- Malaysia: $350M (2025), 10.0% CAGR
+- Indonesia: $575M (2025), 11.0% CAGR
+- Australia/NZ: $1,200M (2025), 8.2% CAGR
+- Total: $2,618M (2025) → $3,127M (2027)
+- Sources: Cognitive Market Research, Market Data Forecast, Business Research Insights (2024-2025)
+
+### NTT Influenceable Revenue
+Capture rate per country: `(prospectPenetration × 0.3) + (customerPenetration × 0.3) + (amsPenetration × 0.2) + (competitiveScore × 0.2)`
+- Total influenceable: $447.9M (2025) → $537M (2027)
+- Average capture rate: 18.5%
+
+### Capability-to-Demand Mapping
+Maps each SAP demand area to NTT capability score → Opportunity Gap = demand - capability
+- Action thresholds: Gap > 30 = "Invest Heavily", > 15 = "Accelerate", > 0 = "Maintain & Grow", ≤ 0 = "Leverage Leadership"
+
+### Focus Areas Ranking
+`FocusScore = (demandIntensity × 0.4) + (opportunityGap × 0.3) + (marketRelevance × 0.3)`
+
+## Market Analysis Page Sections
+1. Summary KPIs (total market, influenceable revenue, 2027 projection, prospect count)
+2. SAP Customer Demand Radar (8 areas, expandable with formulas)
+3. Country Market Sizing (USD cards with 3-year projections + capture rate formulas)
+4. NTT Capability-to-Demand Mapping (matrix table with gap scoring)
+5. Key Focus Areas (ranked priority list with composite scores)
+6. Revenue Summary (charts: by country and by service area, 3-year totals)
+7. Opportunity Type Distribution (existing pie chart)
+8. Country Prospect Breakdown (existing bar chart)
+9. AMS Cross-Reference Insights
+10. SAP Ecosystem Trends
 
 ## Capabilities Page Sections
 1. Company Snapshot (condensed overview)
