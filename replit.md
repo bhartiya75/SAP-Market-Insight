@@ -157,21 +157,27 @@ Per country: play name (ECC Migration Blitz / Customer Expansion / AMS-to-Transf
 - Expand Track (existing customers): 6 steps over 12 weeks — Account Review → Executive Alignment → Discovery Workshop → Solution Blueprint → Proposal → Close
 - Acquire Track (net new): 6 steps over 20 weeks — Research → Multi-Touch Outreach → Discovery → Technical Deep-Dive → Business Case → Stakeholder Close
 
-### Quarterly Pipeline Waterfall (FY26)
-Q1-Q4 pipeline generation and revenue conversion, includes AMS upsell pipeline
+### 3-Year Pipeline Roadmap (FY26–FY28)
+NTT DATA fiscal year starts April. 12 quarters from Q1 FY26 (Apr '26) to Q4 FY28 (Mar '29).
+- FY26 (Launch): Baseline pipeline, ~34% win rate, team hiring, foundation quarter
+- FY27 (Scale): 1.6x pipeline multiplier, 38% win rate, +15% investment, +25% headcount, partner channel ramping
+- FY28 (Dominate): 2.2x pipeline multiplier, 42% win rate, +25% investment, +40% headcount, ECC deadline peak
+- Market CAGR: $447.9M (FY26) → $487M (FY27) → $530M (FY28)
+- Quarterly split: 15%/25%/30%/30% within each fiscal year
 
 ### Investment vs Return
-ROI = `(revenueY1 / investment - 1) × 100`
+- Y1 ROI = `(revenueY1 / investmentY1 - 1) × 100`
+- 3Y ROI = `(totalRevenue3Y / totalInvestment3Y - 1) × 100`
 
 ## GTM Plan Page Sections
-1. GTM Overview (influenceable market, pipeline target, expected revenue, target accounts with prospect/AMS split)
+1. GTM Overview (influenceable market, 3-year pipeline/revenue, target accounts with prospect/AMS split)
 2. Account Tiering (3-tier cards with top accounts showing revenue, expandable)
 3. AMS Upsell Opportunity (warm leads — AMS accounts, cloud migration gap, upsell pipeline, top targets by contract value)
 4. Country GTM Plays (4 country cards with play name, quarterly targets, priority targets)
 5. Sales Effort Model (headcount table with rationale)
 6. Customer Outreach Playbook (step-by-step timeline, Expand vs Acquire tracks)
-7. Quarterly Pipeline Waterfall (bar chart + area chart + quarterly detail cards)
-8. Investment vs Return (7-metric ROI summary)
+7. 3-Year Pipeline Roadmap (annual summary cards FY26/27/28, 12-quarter bar + area charts, quarterly detail cards per FY)
+8. Investment vs Return (Y1 + 3-year cumulative ROI with 14 metrics)
 
 ## Capabilities Page Sections
 1. Company Snapshot (condensed overview)

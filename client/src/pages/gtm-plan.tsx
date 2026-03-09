@@ -85,6 +85,7 @@ export default function GTMPlan() {
   const [expandedTier, setExpandedTier] = useState<string | null>(null);
   const [expandedCountry, setExpandedCountry] = useState<string | null>(null);
   const [activeTrack, setActiveTrack] = useState<"existingCustomer" | "netNew">("existingCustomer");
+  const [selectedFY, setSelectedFY] = useState<string | null>("FY26");
 
   if (isLoading) {
     return (
@@ -102,7 +103,7 @@ export default function GTMPlan() {
 
   if (!data) return null;
 
-  const { tiers, amsUpsell, countryPlays, salesEffort, outreachPlaybook, quarterlyWaterfall, roi, summary } = data;
+  const { tiers, amsUpsell, countryPlays, salesEffort, outreachPlaybook, annualSummary, quarterlyWaterfall, roi, summary } = data;
 
   return (
     <div className="p-6 space-y-8" data-testid="gtm-plan-page">
@@ -135,9 +136,9 @@ export default function GTMPlan() {
           <CardContent className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm text-muted-foreground mb-1">Target Pipeline (Y1)</p>
-                <p className="text-2xl font-semibold text-blue-600" data-testid="text-pipeline">${summary.totalPipelineM}M</p>
-                <p className="text-xs text-muted-foreground mt-1">{summary.blendedWinRatePct}% blended win rate</p>
+                <p className="text-sm text-muted-foreground mb-1">3-Year Pipeline</p>
+                <p className="text-2xl font-semibold text-blue-600" data-testid="text-pipeline">${summary.threeYearPipelineM}M</p>
+                <p className="text-xs text-muted-foreground mt-1">Y1: ${summary.totalPipelineM}M ({summary.blendedWinRatePct}% WR)</p>
               </div>
               <div className="w-10 h-10 rounded-md bg-blue-500/10 flex items-center justify-center shrink-0">
                 <BarChart3 className="w-5 h-5 text-blue-600" />
@@ -149,9 +150,9 @@ export default function GTMPlan() {
           <CardContent className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm text-muted-foreground mb-1">Expected Revenue (Y1)</p>
-                <p className="text-2xl font-semibold text-emerald-600" data-testid="text-expected-revenue">${summary.expectedRevenueY1M}M</p>
-                <p className="text-xs text-muted-foreground mt-1">{roi.marketCaptureTargetPct}% of influenceable</p>
+                <p className="text-sm text-muted-foreground mb-1">3-Year Revenue</p>
+                <p className="text-2xl font-semibold text-emerald-600" data-testid="text-expected-revenue">${summary.threeYearRevenueM}M</p>
+                <p className="text-xs text-muted-foreground mt-1">Y1: ${summary.expectedRevenueY1M}M</p>
               </div>
               <div className="w-10 h-10 rounded-md bg-emerald-500/10 flex items-center justify-center shrink-0">
                 <DollarSign className="w-5 h-5 text-emerald-600" />
@@ -636,27 +637,68 @@ export default function GTMPlan() {
       <div>
         <div className="flex items-center gap-2 mb-4">
           <Calendar className="w-5 h-5 text-primary" />
-          <h2 className="text-lg font-medium">Quarterly Pipeline Waterfall</h2>
+          <h2 className="text-lg font-medium">3-Year Pipeline Roadmap</h2>
+          <Badge variant="outline" className="text-[10px]">FY26–FY28 (Apr '26 – Mar '29)</Badge>
         </div>
         <p className="text-sm text-muted-foreground mb-4">
-          FY26 pipeline generation and revenue conversion by quarter. Win rates improve in H2 as market presence grows and ECC deadline urgency increases.
+          Pipeline generation and revenue trajectory across 3 fiscal years. NTT DATA FY starts April. Win rates and market presence grow as the team scales and proven plays expand.
         </p>
+
+        {annualSummary && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" data-testid="annual-summary">
+            {annualSummary.map((fy: any, i: number) => {
+              const colors = i === 0 ? "border-blue-200 dark:border-blue-800" : i === 1 ? "border-emerald-200 dark:border-emerald-800" : "border-purple-200 dark:border-purple-800";
+              const textColor = i === 0 ? "text-blue-600" : i === 1 ? "text-emerald-600" : "text-purple-600";
+              const bgColor = i === 0 ? "bg-blue-50 dark:bg-blue-900/20" : i === 1 ? "bg-emerald-50 dark:bg-emerald-900/20" : "bg-purple-50 dark:bg-purple-900/20";
+              return (
+                <Card key={fy.year} className={`border-2 ${colors}`} data-testid={`card-fy-${i}`}>
+                  <CardContent className="p-5">
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <span className={`text-lg font-bold ${textColor}`}>{fy.year}</span>
+                        <p className="text-[10px] text-muted-foreground">{fy.period}</p>
+                      </div>
+                      <Badge className={`${bgColor} ${textColor} text-[10px]`}>{fy.theme}</Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 mb-3">
+                      <div className={`p-2 rounded ${bgColor} text-center`}>
+                        <p className="text-[10px] text-muted-foreground">Pipeline</p>
+                        <p className={`text-lg font-bold ${textColor}`}>${fy.pipelineM}M</p>
+                      </div>
+                      <div className={`p-2 rounded ${bgColor} text-center`}>
+                        <p className="text-[10px] text-muted-foreground">Revenue</p>
+                        <p className="text-lg font-bold text-emerald-600">${fy.revenueM}M</p>
+                      </div>
+                    </div>
+                    <div className="space-y-1 text-xs">
+                      <div className="flex justify-between"><span className="text-muted-foreground">Win Rate</span><span className="font-medium">{fy.winRatePct}%</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Headcount</span><span className="font-medium">{fy.headcount}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Investment</span><span className="font-medium">${fy.investmentK}K</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Market (${ fy.marketM}M)</span><span className="font-medium">{fy.marketCapturePct}% capture</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Growth</span><span className={`font-medium ${textColor}`}>{fy.pipelineGrowth}</span></div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card data-testid="chart-quarterly-pipeline">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base font-medium">Pipeline & Revenue Build</CardTitle>
+              <CardTitle className="text-base font-medium">Quarterly Pipeline & Revenue (FY26–FY28)</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="h-64">
+              <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={quarterlyWaterfall}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                    <XAxis dataKey="quarter" tick={{ fontSize: 11 }} className="fill-muted-foreground" />
+                    <XAxis dataKey="quarter" tick={{ fontSize: 9 }} className="fill-muted-foreground" angle={-35} textAnchor="end" height={50} />
                     <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" tickFormatter={(v: number) => `$${v}M`} />
                     <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }} formatter={(value: number) => [`$${value}M`, ""]} />
-                    <Bar dataKey="pipelineTargetM" name="Pipeline Generated" fill="hsl(211, 100%, 45%)" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="expectedCloseM" name="Expected Revenue" fill="hsl(150, 60%, 40%)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="pipelineTargetM" name="Pipeline" fill="hsl(211, 100%, 45%)" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="expectedCloseM" name="Revenue" fill="hsl(150, 60%, 40%)" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -665,14 +707,14 @@ export default function GTMPlan() {
 
           <Card data-testid="chart-cumulative-revenue">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base font-medium">Cumulative Revenue</CardTitle>
+              <CardTitle className="text-base font-medium">3-Year Cumulative Trajectory</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="h-64">
+              <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={quarterlyWaterfall}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                    <XAxis dataKey="quarter" tick={{ fontSize: 11 }} className="fill-muted-foreground" />
+                    <XAxis dataKey="quarter" tick={{ fontSize: 9 }} className="fill-muted-foreground" angle={-35} textAnchor="end" height={50} />
                     <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" tickFormatter={(v: number) => `$${v}M`} />
                     <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "6px", fontSize: "12px" }} formatter={(value: number) => [`$${value}M`, ""]} />
                     <Area type="monotone" dataKey="cumulativeRevenueM" name="Cumulative Revenue" stroke="hsl(150, 60%, 40%)" fill="hsl(150, 60%, 40%)" fillOpacity={0.2} />
@@ -684,35 +726,51 @@ export default function GTMPlan() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mt-4">
-          {quarterlyWaterfall.map((q: any, i: number) => (
-            <Card key={q.quarter} data-testid={`card-quarter-${i}`}>
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium">{q.quarter}</span>
-                  <Badge variant="outline" className="text-[10px]">{q.focus}</Badge>
-                </div>
-                <div className="grid grid-cols-2 gap-2 mb-2 text-center">
-                  <div className="p-1.5 rounded bg-blue-50 dark:bg-blue-900/20">
-                    <p className="text-[10px] text-muted-foreground">Pipeline</p>
-                    <p className="text-sm font-bold text-blue-600">${q.pipelineTargetM}M</p>
-                  </div>
-                  <div className="p-1.5 rounded bg-emerald-50 dark:bg-emerald-900/20">
-                    <p className="text-[10px] text-muted-foreground">Revenue</p>
-                    <p className="text-sm font-bold text-emerald-600">${q.expectedCloseM}M</p>
-                  </div>
-                </div>
-                <div className="space-y-0.5">
-                  {q.keyActivities.map((act: string, j: number) => (
-                    <div key={j} className="flex items-start gap-1.5 text-[10px] text-muted-foreground">
-                      <CheckCircle className="w-3 h-3 text-primary shrink-0 mt-0.5" />
-                      <span>{act}</span>
+        <div className="mt-4">
+          <div className="flex gap-2 mb-3">
+            {(annualSummary || []).map((fy: any) => (
+              <button
+                key={fy.year}
+                onClick={() => setSelectedFY(selectedFY === fy.year ? null : fy.year)}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${selectedFY === fy.year ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}
+                data-testid={`btn-fy-${fy.year}`}
+              >
+                {fy.year} ({fy.period})
+              </button>
+            ))}
+          </div>
+          {selectedFY && (
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3" data-testid={`quarters-${selectedFY}`}>
+              {quarterlyWaterfall.filter((q: any) => q.fiscalYear === selectedFY).map((q: any, i: number) => (
+                <Card key={q.quarter} data-testid={`card-quarter-${q.quarter.replace(/\s/g, "-")}`}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-medium">{q.quarter}</span>
+                      <Badge variant="outline" className="text-[10px]">{q.focus}</Badge>
                     </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                    <div className="grid grid-cols-2 gap-2 mb-2 text-center">
+                      <div className="p-1.5 rounded bg-blue-50 dark:bg-blue-900/20">
+                        <p className="text-[10px] text-muted-foreground">Pipeline</p>
+                        <p className="text-sm font-bold text-blue-600">${q.pipelineTargetM}M</p>
+                      </div>
+                      <div className="p-1.5 rounded bg-emerald-50 dark:bg-emerald-900/20">
+                        <p className="text-[10px] text-muted-foreground">Revenue</p>
+                        <p className="text-sm font-bold text-emerald-600">${q.expectedCloseM}M</p>
+                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      {q.keyActivities.map((act: string, j: number) => (
+                        <div key={j} className="flex items-start gap-1.5 text-[10px] text-muted-foreground">
+                          <CheckCircle className="w-3 h-3 text-primary shrink-0 mt-0.5" />
+                          <span>{act}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -724,6 +782,7 @@ export default function GTMPlan() {
 
         <Card data-testid="card-roi">
           <CardContent className="p-5">
+            <p className="text-xs font-medium text-muted-foreground mb-3">Year 1 (FY26)</p>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 text-center mb-4">
               <div className="p-3 rounded-md bg-muted/50">
                 <p className="text-xs text-muted-foreground">GTM Investment</p>
@@ -731,24 +790,24 @@ export default function GTMPlan() {
                 <p className="text-[10px] text-muted-foreground">{salesEffort.totalHeadcount} headcount</p>
               </div>
               <div className="p-3 rounded-md bg-blue-50 dark:bg-blue-900/20">
-                <p className="text-xs text-muted-foreground">Total Pipeline</p>
+                <p className="text-xs text-muted-foreground">Y1 Pipeline</p>
                 <p className="text-xl font-bold text-blue-600" data-testid="text-total-pipeline">${roi.totalPipelineM}M</p>
                 <p className="text-[10px] text-muted-foreground">{summary.totalAccounts} accounts</p>
               </div>
               <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-900/20">
-                <p className="text-xs text-muted-foreground">Expected Revenue Y1</p>
+                <p className="text-xs text-muted-foreground">Y1 Revenue</p>
                 <p className="text-xl font-bold text-emerald-600" data-testid="text-roi-revenue">${roi.expectedRevenueY1M}M</p>
                 <p className="text-[10px] text-muted-foreground">{summary.blendedWinRatePct}% win rate</p>
               </div>
               <div className="p-3 rounded-md bg-primary/5">
-                <p className="text-xs text-muted-foreground">ROI</p>
+                <p className="text-xs text-muted-foreground">Y1 ROI</p>
                 <p className="text-xl font-bold text-primary" data-testid="text-roi-pct">{roi.roiPct}%</p>
                 <p className="text-[10px] text-muted-foreground">Year 1 return</p>
               </div>
               <div className="p-3 rounded-md bg-muted/50">
                 <p className="text-xs text-muted-foreground">Pipeline:Investment</p>
                 <p className="text-xl font-bold">{roi.pipelineToInvestmentRatio}x</p>
-                <p className="text-[10px] text-muted-foreground">Ratio</p>
+                <p className="text-[10px] text-muted-foreground">Y1 ratio</p>
               </div>
               <div className="p-3 rounded-md bg-muted/50">
                 <p className="text-xs text-muted-foreground">Revenue/Head</p>
@@ -761,6 +820,49 @@ export default function GTMPlan() {
                 <p className="text-[10px] text-muted-foreground">Of $447.9M influenceable</p>
               </div>
             </div>
+
+            {roi.threeYear && (
+              <>
+                <p className="text-xs font-medium text-muted-foreground mb-3 mt-6 pt-4 border-t">3-Year Cumulative (FY26–FY28)</p>
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 text-center mb-4">
+                  <div className="p-3 rounded-md bg-muted/50">
+                    <p className="text-xs text-muted-foreground">3Y Investment</p>
+                    <p className="text-xl font-bold">${roi.threeYear.totalInvestmentK}K</p>
+                    <p className="text-[10px] text-muted-foreground">Cumulative</p>
+                  </div>
+                  <div className="p-3 rounded-md bg-blue-50 dark:bg-blue-900/20">
+                    <p className="text-xs text-muted-foreground">3Y Pipeline</p>
+                    <p className="text-xl font-bold text-blue-600" data-testid="text-3y-pipeline">${roi.threeYear.totalPipelineM}M</p>
+                    <p className="text-[10px] text-muted-foreground">FY26+FY27+FY28</p>
+                  </div>
+                  <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-900/20">
+                    <p className="text-xs text-muted-foreground">3Y Revenue</p>
+                    <p className="text-xl font-bold text-emerald-600" data-testid="text-3y-revenue">${roi.threeYear.totalRevenueM}M</p>
+                    <p className="text-[10px] text-muted-foreground">Expected total</p>
+                  </div>
+                  <div className="p-3 rounded-md bg-primary/5">
+                    <p className="text-xs text-muted-foreground">3Y ROI</p>
+                    <p className="text-xl font-bold text-primary" data-testid="text-3y-roi">{roi.threeYear.roiPct}%</p>
+                    <p className="text-[10px] text-muted-foreground">Cumulative return</p>
+                  </div>
+                  <div className="p-3 rounded-md bg-muted/50">
+                    <p className="text-xs text-muted-foreground">3Y Pipe:Invest</p>
+                    <p className="text-xl font-bold">{roi.threeYear.pipelineToInvestmentRatio}x</p>
+                    <p className="text-[10px] text-muted-foreground">3Y ratio</p>
+                  </div>
+                  <div className="p-3 rounded-md bg-muted/50">
+                    <p className="text-xs text-muted-foreground">FY28 Rev/Head</p>
+                    <p className="text-xl font-bold">${roi.threeYear.revenuePerHeadK}K</p>
+                    <p className="text-[10px] text-muted-foreground">At full scale</p>
+                  </div>
+                  <div className="p-3 rounded-md bg-muted/50">
+                    <p className="text-xs text-muted-foreground">FY28 Capture</p>
+                    <p className="text-xl font-bold">{roi.threeYear.marketCaptureFY28Pct}%</p>
+                    <p className="text-[10px] text-muted-foreground">Of $530M market</p>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="flex items-center justify-center">
               <FormulaPopover formula={roi.formula}>

@@ -952,55 +952,101 @@ export async function registerRoutes(
 
       const blendedWinRate = Math.round(expectedRevenueY1 / Math.max(totalPipeline, 0.1) * 100 * 10) / 10;
 
-      const q1Pct = 0.15, q2Pct = 0.25, q3Pct = 0.30, q4Pct = 0.30;
-      const q1Rev = Math.round(expectedRevenueY1 * q1Pct * 10) / 10;
-      const q2Rev = Math.round(expectedRevenueY1 * q2Pct * 10) / 10;
-      const q3Rev = Math.round(expectedRevenueY1 * q3Pct * 10) / 10;
-      const q4Rev = Math.round((expectedRevenueY1 - q1Rev - q2Rev - q3Rev) * 10) / 10;
-
-      const q1Pipe = Math.round(totalPipeline * q1Pct * 10) / 10;
-      const q2Pipe = Math.round(totalPipeline * q2Pct * 10) / 10;
-      const q3Pipe = Math.round(totalPipeline * q3Pct * 10) / 10;
-      const q4Pipe = Math.round((totalPipeline - q1Pipe - q2Pipe - q3Pipe) * 10) / 10;
-
-      const quarterlyWaterfall = [
-        {
-          quarter: "Q1 FY26",
-          focus: "Foundation & Quick Wins",
-          pipelineTargetM: q1Pipe,
-          cumulativePipelineM: q1Pipe,
-          expectedCloseM: q1Rev,
-          cumulativeRevenueM: q1Rev,
-          keyActivities: ["Launch Tier 1 account plans", "AMS base activation", "SAP co-sell alignment", "Hire & onboard team"],
-        },
-        {
-          quarter: "Q2 FY26",
-          focus: "Acceleration",
-          pipelineTargetM: q2Pipe,
-          cumulativePipelineM: Math.round((q1Pipe + q2Pipe) * 10) / 10,
-          expectedCloseM: q2Rev,
-          cumulativeRevenueM: Math.round((q1Rev + q2Rev) * 10) / 10,
-          keyActivities: ["Migration assessment campaigns", "Industry event presence", "Tier 2 outreach launch", "First Tier 1 deals close"],
-        },
-        {
-          quarter: "Q3 FY26",
-          focus: "Scale & Convert",
-          pipelineTargetM: q3Pipe,
-          cumulativePipelineM: Math.round((q1Pipe + q2Pipe + q3Pipe) * 10) / 10,
-          expectedCloseM: q3Rev,
-          cumulativeRevenueM: Math.round((q1Rev + q2Rev + q3Rev) * 10) / 10,
-          keyActivities: ["Scale proven plays across countries", "Tier 3 digital campaigns at scale", "Partner co-sell deals progress", "Pipeline reviews & acceleration"],
-        },
-        {
-          quarter: "Q4 FY26",
-          focus: "Close & Renew",
-          pipelineTargetM: q4Pipe,
-          cumulativePipelineM: totalPipeline,
-          expectedCloseM: q4Rev,
-          cumulativeRevenueM: expectedRevenueY1,
-          keyActivities: ["Year-end deal acceleration", "ECC urgency messaging peak", "Contract renewals & expansions", "FY27 planning with pipeline carry"],
-        },
+      const fyYears = [
+        { label: "FY26", period: "Apr '26 – Mar '27", pipelineMultiplier: 1.0, winRatePct: blendedWinRate, investmentMultiplier: 1.0, headcountMultiplier: 1.0, marketM: 447.9, theme: "Launch & Prove" },
+        { label: "FY27", period: "Apr '27 – Mar '28", pipelineMultiplier: 1.6, winRatePct: 38, investmentMultiplier: 1.15, headcountMultiplier: 1.25, marketM: 487, theme: "Scale & Grow" },
+        { label: "FY28", period: "Apr '28 – Mar '29", pipelineMultiplier: 2.2, winRatePct: 42, investmentMultiplier: 1.25, headcountMultiplier: 1.4, marketM: 530, theme: "Dominate & Expand" },
       ];
+
+      const fyKeyActivities: Record<string, string[][]> = {
+        "FY26": [
+          ["Launch Tier 1 account plans", "AMS base activation", "SAP co-sell alignment", "Hire & onboard team"],
+          ["Migration assessment campaigns", "Industry event presence", "Tier 2 outreach launch", "First Tier 1 deals close"],
+          ["Scale proven plays across countries", "Tier 3 digital campaigns", "Partner co-sell deals progress", "Pipeline reviews & acceleration"],
+          ["Year-end deal acceleration", "ECC urgency messaging peak", "Contract renewals & expansions", "FY27 planning with pipeline carry"],
+        ],
+        "FY27": [
+          ["Expand Tier 1 account coverage", "Partner channel launch", "New industry vertical entry", "AMS-to-transform conversions"],
+          ["Regional SAP events sponsorship", "Cross-sell analytics & BTP", "RISE conversion campaigns", "Tier 2 deal acceleration"],
+          ["ECC deadline countdown campaigns", "Reference customer program", "Strategic alliance deals close", "Managed services expansion"],
+          ["Pre-ECC-deadline acceleration", "Multi-year deal structuring", "FY28 market expansion planning", "Recurring revenue base building"],
+        ],
+        "FY28": [
+          ["Post-ECC migration wave capture", "Enterprise BTP platform deals", "New logo acquisition at scale", "AI & Joule solution launches"],
+          ["Post-migration optimization services", "Hyperscaler partnership expansion", "Industry cloud adoption push", "Customer success program scale"],
+          ["Recurring revenue acceleration", "Next-gen SAP services launch", "Strategic M&A integration support", "Market leadership positioning"],
+          ["Portfolio-wide renewals & expansion", "Innovation lab partnerships", "3-year strategy refresh", "FY29 growth targets setting"],
+        ],
+      };
+
+      const fyFocus: Record<string, string[]> = {
+        "FY26": ["Foundation & Quick Wins", "Acceleration", "Scale & Convert", "Close & Renew"],
+        "FY27": ["Expand & Deepen", "Partner Activation", "ECC Urgency Wave", "Pre-Deadline Push"],
+        "FY28": ["Post-ECC Capture", "Optimize & Upsell", "Recurring Revenue", "Market Leadership"],
+      };
+
+      const qPcts = [0.15, 0.25, 0.30, 0.30];
+
+      const annualSummary: any[] = [];
+      const quarterlyWaterfall: any[] = [];
+      let cumulativePipeline = 0;
+      let cumulativeRevenue = 0;
+
+      fyYears.forEach((fy) => {
+        const fyPipeline = Math.round(totalPipeline * fy.pipelineMultiplier * 10) / 10;
+        const fyRevenue = Math.round(fyPipeline * fy.winRatePct / 100 * 10) / 10;
+        const fyHeadcount = Math.round(totalHeadcount * fy.headcountMultiplier);
+        const fyInvestmentK = Math.round(totalInvestment / 1000 * fy.investmentMultiplier);
+        const fyMarketCapture = Math.round(fyRevenue / fy.marketM * 100 * 10) / 10;
+
+        annualSummary.push({
+          year: fy.label,
+          period: fy.period,
+          theme: fy.theme,
+          pipelineM: fyPipeline,
+          revenueM: fyRevenue,
+          winRatePct: fy.winRatePct,
+          headcount: fyHeadcount,
+          investmentK: fyInvestmentK,
+          marketM: fy.marketM,
+          marketCapturePct: fyMarketCapture,
+          pipelineGrowth: fy.pipelineMultiplier > 1 ? `${Math.round((fy.pipelineMultiplier - 1) * 100)}% vs FY26` : "Baseline",
+        });
+
+        const fActivities = fyKeyActivities[fy.label] || fyKeyActivities["FY26"];
+        const fFocus = fyFocus[fy.label] || fyFocus["FY26"];
+        let fyQPipeSum = 0;
+        let fyQRevSum = 0;
+
+        qPcts.forEach((pct, qi) => {
+          const isLast = qi === 3;
+          const qPipe = isLast
+            ? Math.round((fyPipeline - fyQPipeSum) * 10) / 10
+            : Math.round(fyPipeline * pct * 10) / 10;
+          const qRev = isLast
+            ? Math.round((fyRevenue - fyQRevSum) * 10) / 10
+            : Math.round(fyRevenue * pct * 10) / 10;
+          fyQPipeSum += qPipe;
+          fyQRevSum += qRev;
+          cumulativePipeline = Math.round((cumulativePipeline + qPipe) * 10) / 10;
+          cumulativeRevenue = Math.round((cumulativeRevenue + qRev) * 10) / 10;
+
+          quarterlyWaterfall.push({
+            quarter: `Q${qi + 1} ${fy.label}`,
+            fiscalYear: fy.label,
+            focus: fFocus[qi],
+            pipelineTargetM: qPipe,
+            cumulativePipelineM: cumulativePipeline,
+            expectedCloseM: qRev,
+            cumulativeRevenueM: cumulativeRevenue,
+            keyActivities: fActivities[qi],
+          });
+        });
+      });
+
+      const totalPipeline3Y = annualSummary.reduce((s: number, a: any) => s + a.pipelineM, 0);
+      const totalRevenue3Y = annualSummary.reduce((s: number, a: any) => s + a.revenueM, 0);
+      const totalInvestment3YK = annualSummary.reduce((s: number, a: any) => s + a.investmentK, 0);
 
       const roi = {
         totalInvestmentK: totalInvestment / 1000,
@@ -1011,7 +1057,16 @@ export async function registerRoutes(
         revenuePerHeadK: Math.round(expectedRevenueY1 * 1e6 / totalHeadcount / 1000),
         influenceableMarketM: 447.9,
         marketCaptureTargetPct: Math.round(expectedRevenueY1 / 447.9 * 100 * 10) / 10,
-        formula: `ROI = (revenue[$${expectedRevenueY1}M] / investment[$${(totalInvestment / 1000).toFixed(0)}K] - 1) × 100 = ${Math.round((expectedRevenueY1 * 1e6 / totalInvestment - 1) * 100)}% | Pipeline:Investment = $${totalPipeline}M : $${(totalInvestment / 1e6).toFixed(2)}M = ${(totalPipeline * 1e6 / totalInvestment).toFixed(1)}x`,
+        threeYear: {
+          totalPipelineM: Math.round(totalPipeline3Y * 10) / 10,
+          totalRevenueM: Math.round(totalRevenue3Y * 10) / 10,
+          totalInvestmentK: totalInvestment3YK,
+          roiPct: Math.round((totalRevenue3Y * 1e6 / (totalInvestment3YK * 1000) - 1) * 100),
+          pipelineToInvestmentRatio: Math.round(totalPipeline3Y * 1e6 / (totalInvestment3YK * 1000) * 10) / 10,
+          revenuePerHeadK: Math.round(totalRevenue3Y * 1e6 / Math.round(totalHeadcount * 1.4) / 1000),
+          marketCaptureFY28Pct: annualSummary[2]?.marketCapturePct || 0,
+        },
+        formula: `Y1 ROI = (revenue[$${expectedRevenueY1}M] / investment[$${(totalInvestment / 1000).toFixed(0)}K] - 1) × 100 = ${Math.round((expectedRevenueY1 * 1e6 / totalInvestment - 1) * 100)}% | 3Y ROI = ($${Math.round(totalRevenue3Y * 10) / 10}M / $${(totalInvestment3YK / 1000).toFixed(1)}M - 1) × 100 = ${Math.round((totalRevenue3Y * 1e6 / (totalInvestment3YK * 1000) - 1) * 100)}%`,
       };
 
       res.json({
@@ -1020,6 +1075,7 @@ export async function registerRoutes(
         countryPlays: countryGTMPlays,
         salesEffort,
         outreachPlaybook,
+        annualSummary,
         quarterlyWaterfall,
         roi,
         summary: {
@@ -1035,6 +1091,8 @@ export async function registerRoutes(
           totalHeadcount,
           totalInvestmentK: totalInvestment / 1000,
           competitorsExcluded: prospects.length - filteredProspects.length,
+          threeYearPipelineM: Math.round(totalPipeline3Y * 10) / 10,
+          threeYearRevenueM: Math.round(totalRevenue3Y * 10) / 10,
         },
         metadata: {
           generatedAt: new Date().toISOString(),
