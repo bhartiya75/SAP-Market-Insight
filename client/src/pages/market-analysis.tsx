@@ -541,6 +541,9 @@ export default function MarketAnalysis() {
                     </div>
                   ))}
                 </div>
+                <p className="text-[10px] text-muted-foreground mt-3 italic">
+                  Note: Service areas overlap — the same prospect may need multiple services (e.g., S/4HANA Migration + RISE/Cloud). Individual service figures sum to more than the deduplicated total of ${strategic.revenueSummary.totalInfluenceable2025}M.
+                </p>
               </CardContent>
             </Card>
           </div>
