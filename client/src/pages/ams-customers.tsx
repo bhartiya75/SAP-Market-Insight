@@ -11,7 +11,7 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import {
   Search, Filter, Download, Server, Cloud, CloudOff, Users, DollarSign, LinkIcon,
 } from "lucide-react";
@@ -290,6 +290,7 @@ export default function AMSCustomers() {
                 </TableBody>
               </Table>
               </div>
+              <ScrollBar orientation="horizontal" />
             </ScrollArea>
           </CardContent>
         </Card>
