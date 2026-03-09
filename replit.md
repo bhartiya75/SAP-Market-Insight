@@ -118,11 +118,22 @@ Maps each SAP demand area to NTT capability score → Opportunity Gap = demand -
 
 ## GTM Plan (`/api/gtm-plan`)
 
+### Competitor Exclusion
+IT consulting competitors are excluded from the prospect base: Deloitte, DXC, Capgemini, Accenture, Infosys, TCS, Cognizant, HCL Technologies, Tech Mahindra, Fujitsu, SAP SE. Exception: "Wipro Unza" (FMCG subsidiary) is kept.
+
 ### Account Tiering
 - Tier 1 "Strategic" (score ≥ 60): High-touch direct sales, $500K-$2M deals, 9-month cycle, 35% win rate
 - Tier 2 "Growth" (score 40-59): Blended direct + partner, $200K-$500K deals, 6-month cycle, 25% win rate
 - Tier 3 "Nurture" (score < 40): Digital & event-led, $50K-$200K deals, 4-month cycle, 15% win rate
 - Pipeline formula: `accounts × avgDealSize = pipeline`
+- Top accounts sorted by score then revenue (higher revenue first as tiebreaker)
+
+### AMS Upsell Opportunity
+- AMS customers in focus countries (SG, MY, ID, AU/NZ) not already in prospect list
+- Excludes competitors, deduped against prospect names
+- 45% win rate (warm relationship), $250K avg upsell deal
+- Pipeline and revenue added to overall GTM totals
+- Upsell opportunities: S/4HANA Migration, RISE/Cloud, Analytics & BTP, AMS Expansion
 
 ### Country GTM Plays
 Per country: play name (ECC Migration Blitz / Customer Expansion / AMS-to-Transform / Market Penetration), lead offering, quarterly pipeline targets (15%/25%/30%/30% split)
@@ -138,19 +149,20 @@ Per country: play name (ECC Migration Blitz / Customer Expansion / AMS-to-Transf
 - Acquire Track (net new): 6 steps over 20 weeks — Research → Multi-Touch Outreach → Discovery → Technical Deep-Dive → Business Case → Stakeholder Close
 
 ### Quarterly Pipeline Waterfall (FY26)
-Q1-Q4 pipeline generation and revenue conversion, win rates improve H2
+Q1-Q4 pipeline generation and revenue conversion, includes AMS upsell pipeline
 
 ### Investment vs Return
 ROI = `(revenueY1 / investment - 1) × 100`
 
 ## GTM Plan Page Sections
-1. GTM Overview (influenceable market, pipeline target, expected revenue, target accounts)
-2. Account Tiering (3-tier cards with top accounts, expandable)
-3. Country GTM Plays (4 country cards with play name, quarterly targets, priority targets)
-4. Sales Effort Model (headcount table with rationale)
-5. Customer Outreach Playbook (step-by-step timeline, Expand vs Acquire tracks)
-6. Quarterly Pipeline Waterfall (bar chart + area chart + quarterly detail cards)
-7. Investment vs Return (7-metric ROI summary)
+1. GTM Overview (influenceable market, pipeline target, expected revenue, target accounts with prospect/AMS split)
+2. Account Tiering (3-tier cards with top accounts showing revenue, expandable)
+3. AMS Upsell Opportunity (warm leads — AMS accounts, cloud migration gap, upsell pipeline, top targets by contract value)
+4. Country GTM Plays (4 country cards with play name, quarterly targets, priority targets)
+5. Sales Effort Model (headcount table with rationale)
+6. Customer Outreach Playbook (step-by-step timeline, Expand vs Acquire tracks)
+7. Quarterly Pipeline Waterfall (bar chart + area chart + quarterly detail cards)
+8. Investment vs Return (7-metric ROI summary)
 
 ## Capabilities Page Sections
 1. Company Snapshot (condensed overview)

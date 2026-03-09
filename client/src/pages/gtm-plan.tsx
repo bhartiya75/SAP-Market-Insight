@@ -12,7 +12,7 @@ import {
   TrendingUp, DollarSign, Users, Target, Rocket, ChevronDown, ChevronUp,
   Info, ArrowRight, CheckCircle, Clock, Mail, Phone, Linkedin, Globe,
   Briefcase, UserCheck, UserPlus, Layers, Calendar, Building2, Star,
-  Zap, BarChart3,
+  Zap, BarChart3, CloudOff, RefreshCw, ShieldCheck,
 } from "lucide-react";
 
 function FormulaPopover({ formula, children }: { formula: string; children: React.ReactNode }) {
@@ -102,14 +102,17 @@ export default function GTMPlan() {
 
   if (!data) return null;
 
-  const { tiers, countryPlays, salesEffort, outreachPlaybook, quarterlyWaterfall, roi, summary } = data;
+  const { tiers, amsUpsell, countryPlays, salesEffort, outreachPlaybook, quarterlyWaterfall, roi, summary } = data;
 
   return (
     <div className="p-6 space-y-8" data-testid="gtm-plan-page">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-page-title">Go-to-Market Plan</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          How NTT DATA captures the $447.9M influenceable SAP services revenue — account tiering, country plays, sales effort, and outreach playbook
+          How NTT DATA captures the $447.9M influenceable SAP services revenue — account tiering, AMS upsell, country plays, sales effort, and outreach playbook
+          {summary.competitorsExcluded > 0 && (
+            <span className="ml-2 text-xs text-amber-600">({summary.competitorsExcluded} IT competitors excluded)</span>
+          )}
         </p>
       </div>
 
@@ -162,7 +165,7 @@ export default function GTMPlan() {
               <div>
                 <p className="text-sm text-muted-foreground mb-1">Target Accounts</p>
                 <p className="text-2xl font-semibold" data-testid="text-target-accounts">{summary.totalAccounts}</p>
-                <p className="text-xs text-muted-foreground mt-1">{summary.totalHeadcount} sales team members</p>
+                <p className="text-xs text-muted-foreground mt-1">{summary.totalProspectAccounts} prospects + {summary.totalAmsAccounts} AMS upsell</p>
               </div>
               <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
                 <Target className="w-5 h-5 text-primary" />
@@ -178,7 +181,7 @@ export default function GTMPlan() {
           <h2 className="text-lg font-medium">Account Tiering</h2>
         </div>
         <p className="text-sm text-muted-foreground mb-4">
-          231 SAP LE prospects segmented into 3 tiers by opportunity score. Each tier has a different sales motion, deal size, and win rate assumption.
+          {summary.totalProspectAccounts} SAP LE prospects segmented into 3 tiers by opportunity score. Each tier has a different sales motion, deal size, and win rate assumption.
         </p>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -254,6 +257,7 @@ export default function GTMPlan() {
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
                                 <span className="text-[10px] text-muted-foreground">{acc.industry}</span>
+                                {acc.revenue > 0 && <span className="text-[10px] text-emerald-600">{formatRevenue(acc.revenue)}</span>}
                                 <span className="font-bold">{acc.score}</span>
                               </div>
                             </div>
@@ -289,7 +293,7 @@ export default function GTMPlan() {
             <div className="flex items-center gap-6 flex-wrap">
               {tiers.map((tier: any, i: number) => {
                 const colors = TIER_COLORS[tier.tier] || TIER_COLORS.Nurture;
-                const pct = Math.round(tier.count / summary.totalAccounts * 100);
+                const pct = Math.round(tier.count / summary.totalProspectAccounts * 100);
                 return (
                   <div key={tier.tier} className="flex items-center gap-2">
                     <div className={`w-3 h-3 rounded-sm ${colors.bar}`} />
@@ -299,12 +303,113 @@ export default function GTMPlan() {
                 );
               })}
               <div className="ml-auto text-xs text-muted-foreground">
-                Total: {summary.totalAccounts} accounts → ${summary.totalPipelineM}M pipeline
+                {summary.totalProspectAccounts} prospect accounts → ${summary.prospectPipelineM}M pipeline
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {amsUpsell && (
+        <div>
+          <div className="flex items-center gap-2 mb-4">
+            <RefreshCw className="w-5 h-5 text-purple-600" />
+            <h2 className="text-lg font-medium">AMS Upsell Opportunity</h2>
+            <Badge className="bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200 text-[10px]">Warm Leads</Badge>
+          </div>
+          <p className="text-sm text-muted-foreground mb-4">
+            {amsUpsell.totalAccounts} existing NTT DATA managed services customers in focus countries — already have a relationship, significantly higher win rates for upsell.
+          </p>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <Card className="border-purple-200 dark:border-purple-800 border-2 lg:col-span-2" data-testid="card-ams-upsell">
+              <CardContent className="p-5">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                  <div className="p-2.5 rounded-md bg-purple-50 dark:bg-purple-900/20">
+                    <p className="text-[10px] text-muted-foreground">AMS Accounts</p>
+                    <p className="text-xl font-bold text-purple-700 dark:text-purple-300" data-testid="text-ams-count">{amsUpsell.totalAccounts}</p>
+                  </div>
+                  <div className="p-2.5 rounded-md bg-purple-50 dark:bg-purple-900/20">
+                    <p className="text-[10px] text-muted-foreground">Not on Cloud</p>
+                    <p className="text-xl font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1">
+                      <CloudOff className="w-4 h-4" />{amsUpsell.notOnCloud}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-md bg-purple-50 dark:bg-purple-900/20">
+                    <p className="text-[10px] text-muted-foreground">Upsell Pipeline</p>
+                    <FormulaPopover formula={amsUpsell.formula}>
+                      <p className="text-xl font-bold text-purple-700 dark:text-purple-300" data-testid="text-ams-pipeline">${amsUpsell.pipelineM}M</p>
+                    </FormulaPopover>
+                  </div>
+                  <div className="p-2.5 rounded-md bg-purple-50 dark:bg-purple-900/20">
+                    <p className="text-[10px] text-muted-foreground">Expected Rev (45% WR)</p>
+                    <p className="text-xl font-bold text-emerald-600" data-testid="text-ams-revenue">${amsUpsell.expectedRevenueM}M</p>
+                  </div>
+                </div>
+
+                <div className="mb-4">
+                  <p className="text-xs font-medium mb-2">Upsell Opportunities</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                    {amsUpsell.upsellOpportunities.map((opp: string, i: number) => (
+                      <div key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                        <Zap className="w-3 h-3 text-purple-500 shrink-0 mt-0.5" />
+                        <span>{opp}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mb-3">
+                  <p className="text-xs font-medium mb-2">Country Breakdown</p>
+                  <div className="flex flex-wrap gap-2">
+                    {amsUpsell.countryBreakdown.map((cb: any) => (
+                      <div key={cb.country} className="px-2.5 py-1.5 rounded bg-muted/50 text-xs">
+                        <span className="font-medium">{cb.country}</span>
+                        <span className="text-muted-foreground ml-1">{cb.count} accounts</span>
+                        {cb.notOnCloud > 0 && <span className="text-purple-600 ml-1">({cb.notOnCloud} not on cloud)</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted">
+                    <ShieldCheck className="w-3 h-3" />{amsUpsell.matchedSapIB} in SAP IB
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted">
+                    <UserCheck className="w-3 h-3" />{amsUpsell.nttUnique} NTT-unique
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted">
+                    <DollarSign className="w-3 h-3" />Avg deal ${ amsUpsell.avgDealSizeK}K
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-purple-200 dark:border-purple-800" data-testid="card-ams-top-targets">
+              <CardContent className="p-5">
+                <p className="text-xs font-medium mb-3">Top AMS Upsell Targets</p>
+                <div className="space-y-1.5">
+                  {amsUpsell.topTargets.map((t: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between text-xs py-1 border-b border-dashed last:border-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[10px] text-muted-foreground w-4">{i + 1}.</span>
+                        <span className="font-medium truncate max-w-[120px]">{t.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[10px] text-muted-foreground">{t.country}</span>
+                        {t.contractValueK > 0 && <span className="text-[10px] text-emerald-600">${t.contractValueK}K</span>}
+                        {t.moveToCloud === "No" && <CloudOff className="w-3 h-3 text-purple-500" />}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-3">Ranked by existing AMS contract value. <CloudOff className="w-3 h-3 inline text-purple-500" /> = not yet on cloud</p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
 
       <div>
         <div className="flex items-center gap-2 mb-4">

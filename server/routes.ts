@@ -634,7 +634,69 @@ export async function registerRoutes(
       const customers = getCustomers();
       const ams = getAMSCustomers();
 
-      const scoredProspects = prospects.map(p => {
+      const competitorKeywords = [
+        "deloitte", "dxc", "capgemini", "accenture", "infosys",
+        "tata consultancy", "tcs ", "cognizant", "hcl technologies",
+        "tech mahindra", "fujitsu", "sap se",
+      ];
+      const filteredProspects = prospects.filter(p => {
+        const nameLower = p.accountName.toLowerCase();
+        if (nameLower.includes("wipro unza")) return true;
+        return !competitorKeywords.some(kw => nameLower.includes(kw));
+      });
+
+      const focusCountryMap: Record<string, string> = { "Australia": "Australia/NZ", "BU Malaysia": "Malaysia" };
+      const focusCountries = ["Singapore", "Malaysia", "Indonesia", "Australia/NZ"];
+      const prospectNamesLower = new Set(filteredProspects.map(p => p.accountName.toLowerCase().trim()));
+
+      const amsInScope = ams.filter(a => {
+        const mapped = focusCountryMap[a.country] || a.country;
+        if (!focusCountries.includes(mapped)) return false;
+        const amsNameLower = (a.nttCustomerName || "").toLowerCase().trim();
+        if (competitorKeywords.some(kw => amsNameLower.includes(kw)) && !amsNameLower.includes("wipro unza")) return false;
+        return !prospectNamesLower.has(amsNameLower);
+      });
+
+      const amsNotOnCloud = amsInScope.filter(a => a.moveToCloud === "No" || !a.moveToCloud);
+      const amsMatched = amsInScope.filter(a => a.category === "Matched");
+      const amsUpsellPipelineM = Math.round(amsInScope.length * 250000 / 1e6 * 10) / 10;
+      const amsExpectedRevenueM = Math.round(amsUpsellPipelineM * 0.45 * 10) / 10;
+
+      const amsTopTargets = [...amsInScope].sort((a, b) => (b.amsContractValue || 0) - (a.amsContractValue || 0)).slice(0, 10).map(a => ({
+        name: a.nttCustomerName,
+        country: focusCountryMap[a.country] || a.country,
+        contractValueK: Math.round((a.amsContractValue || 0) / 1000),
+        moveToCloud: a.moveToCloud || "No",
+        category: a.category,
+        sapName: a.sapCustomerName,
+      }));
+
+      const amsCountryBreakdown = focusCountries.map(c => {
+        const inC = amsInScope.filter(a => (focusCountryMap[a.country] || a.country) === c);
+        return { country: c, count: inC.length, notOnCloud: inC.filter(a => a.moveToCloud === "No" || !a.moveToCloud).length };
+      }).filter(c => c.count > 0);
+
+      const amsUpsell = {
+        totalAccounts: amsInScope.length,
+        matchedSapIB: amsMatched.length,
+        nttUnique: amsInScope.length - amsMatched.length,
+        notOnCloud: amsNotOnCloud.length,
+        avgDealSizeK: 250,
+        pipelineM: amsUpsellPipelineM,
+        expectedRevenueM: amsExpectedRevenueM,
+        winRatePct: 45,
+        topTargets: amsTopTargets,
+        countryBreakdown: amsCountryBreakdown,
+        upsellOpportunities: [
+          "S/4HANA Migration — ECC customers on AMS not yet on cloud",
+          "RISE with SAP — Convert on-prem managed services to cloud-managed",
+          "Analytics & BTP — Add analytics, integration, and extension services",
+          "AMS Expansion — Increase scope of existing managed services contracts",
+        ],
+        formula: `Pipeline = ${amsInScope.length} AMS accounts × $250K avg upsell = $${amsUpsellPipelineM}M → expected rev $${amsExpectedRevenueM}M (45% win rate — warm relationship)`,
+      };
+
+      const scoredProspects = filteredProspects.map(p => {
         let score = 0;
         if (p.migrationTarget === "Migration Target") score += 40;
         if (p.migrationTarget === "Managed Services Potential") score += 25;
@@ -717,9 +779,10 @@ export async function registerRoutes(
         },
       ];
 
-      const totalPipeline = tierData.reduce((s, t) => s + t.pipelinePotentialM, 0);
-      const weightedWinRate = tierData.reduce((s, t) => s + (t.pipelinePotentialM * t.winRatePct / 100), 0);
-      const expectedRevenueY1 = Math.round(weightedWinRate * 10) / 10;
+      const prospectPipeline = tierData.reduce((s, t) => s + t.pipelinePotentialM, 0);
+      const totalPipeline = Math.round((prospectPipeline + amsUpsellPipelineM) * 10) / 10;
+      const prospectWeightedRev = tierData.reduce((s, t) => s + (t.pipelinePotentialM * t.winRatePct / 100), 0);
+      const expectedRevenueY1 = Math.round((prospectWeightedRev + amsExpectedRevenueM) * 10) / 10;
 
       const countryMarketData: Record<string, { marketSizeM: number; cagr: number }> = {
         "Singapore": { marketSizeM: 493, cagr: 9.5 },
@@ -799,7 +862,8 @@ export async function registerRoutes(
         };
       }).sort((a, b) => b.pipelineM - a.pipelineM);
 
-      const totalAccounts = scoredProspects.length;
+      const totalProspectAccounts = scoredProspects.length;
+      const totalAccounts = totalProspectAccounts + amsUpsell.totalAccounts;
       const aesNeeded = Math.ceil(tier1.length / 8) + Math.ceil(tier2.length / 15);
       const sasNeeded = Math.ceil(tier1.length / 10) + Math.ceil((tier2.length + tier3.length) / 25);
       const bdrsNeeded = Math.ceil(tier3.length / 30) + Math.ceil(tier2.length / 20);
@@ -933,23 +997,29 @@ export async function registerRoutes(
 
       res.json({
         tiers: tierData,
+        amsUpsell,
         countryPlays: countryGTMPlays,
         salesEffort,
         outreachPlaybook,
         quarterlyWaterfall,
         roi,
         summary: {
+          totalProspectAccounts: totalProspectAccounts,
+          totalAmsAccounts: amsUpsell.totalAccounts,
           totalAccounts,
           totalPipelineM: totalPipeline,
+          prospectPipelineM: prospectPipeline,
+          amsPipelineM: amsUpsellPipelineM,
           expectedRevenueY1M: expectedRevenueY1,
           influenceableMarketM: 447.9,
           blendedWinRatePct: blendedWinRate,
           totalHeadcount,
           totalInvestmentK: totalInvestment / 1000,
+          competitorsExcluded: prospects.length - filteredProspects.length,
         },
         metadata: {
           generatedAt: new Date().toISOString(),
-          dataSource: "Real prospect data (231 SAP LE accounts) + market research estimates",
+          dataSource: `Real prospect data (${totalProspectAccounts} SAP LE accounts + ${amsUpsell.totalAccounts} AMS upsell targets, ${prospects.length - filteredProspects.length} competitors excluded) + market research estimates`,
         },
       });
     } catch (e: any) {
