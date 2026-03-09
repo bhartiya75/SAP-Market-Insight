@@ -147,7 +147,8 @@ export default function Prospects() {
           </CardHeader>
           <CardContent className="p-0">
             <ScrollArea className="h-[600px]">
-              <Table>
+              <div className="overflow-x-auto">
+              <Table className="min-w-[900px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="sticky top-0 bg-card z-10 min-w-[200px]">Account Name</TableHead>
@@ -189,6 +190,7 @@ export default function Prospects() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </ScrollArea>
           </CardContent>
         </Card>

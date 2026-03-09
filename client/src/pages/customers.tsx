@@ -101,7 +101,8 @@ export default function Customers() {
           </CardHeader>
           <CardContent className="p-0">
             <ScrollArea className="h-[600px]">
-              <Table>
+              <div className="overflow-x-auto">
+              <Table className="min-w-[900px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="sticky top-0 bg-card z-10 min-w-[220px]">Company Name</TableHead>
@@ -137,6 +138,7 @@ export default function Customers() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </ScrollArea>
           </CardContent>
         </Card>

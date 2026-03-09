@@ -209,7 +209,8 @@ export default function ABMTargeting() {
           </CardHeader>
           <CardContent className="p-0">
             <ScrollArea className="h-[500px]">
-              <Table>
+              <div className="overflow-x-auto">
+              <Table className="min-w-[900px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="sticky top-0 bg-card z-10 w-16">Fit</TableHead>
@@ -267,6 +268,7 @@ export default function ABMTargeting() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </ScrollArea>
           </CardContent>
         </Card>

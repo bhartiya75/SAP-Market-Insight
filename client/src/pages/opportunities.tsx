@@ -187,7 +187,8 @@ export default function Opportunities() {
           </CardHeader>
           <CardContent className="p-0">
             <ScrollArea className="h-[600px]">
-              <Table>
+              <div className="overflow-x-auto">
+              <Table className="min-w-[900px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="sticky top-0 bg-card z-10 w-16">Score</TableHead>
@@ -230,6 +231,7 @@ export default function Opportunities() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </ScrollArea>
           </CardContent>
         </Card>
