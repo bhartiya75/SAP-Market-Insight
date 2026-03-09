@@ -150,6 +150,484 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/capabilities/analysis", (_req, res) => {
+    try {
+      const prospects = getProspects();
+      const customers = getCustomers();
+      const ams = getAMSCustomers();
+
+      const industryMap: Record<string, string[]> = {
+        "S/4HANA Transformation": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Automotive", "Pharma / Lifesciences", "Pharma/Healthcare", "Tech/Telco/Media", "Public Sector", "Others", "Banking", "Electronics", "Manufacturing", "Logistics & Transportation", "Professional Services", "Energy & Utility"],
+        "RISE with SAP / Cloud": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "Tech/Telco/Media", "BFSI", "Retail/Wholesale", "Retail / Wholesale", "Retail"],
+        "Application Management Services": ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining"],
+        "SAP BTP & Integration": ["Tech/Telco/Media", "BFSI", "Discrete Manufacturing", "CPG"],
+        "SuccessFactors / HCM": ["BFSI", "Public Sector", "Discrete Manufacturing", "Energy & Utilities", "CPG"],
+        "Customer Experience / CX": ["Retail/Wholesale", "Retail / Wholesale", "Retail", "CPG", "BFSI", "Tech/Telco/Media"],
+        "Data & Analytics": ["BFSI", "Tech/Telco/Media", "Discrete Manufacturing", "Energy & Utilities", "CPG", "Mining"],
+        "Digital Supply Chain": ["Discrete Manufacturing", "CPG", "Automotive", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Mining"],
+        "Sustainability Solutions": ["Energy & Utilities", "Energy & Utility", "Mining", "Discrete Manufacturing", "CPG", "Public Sector"],
+        "Microsoft Fabric & Data Platform": ["BFSI", "Tech/Telco/Media", "Discrete Manufacturing", "Energy & Utilities", "CPG", "Retail/Wholesale", "Retail / Wholesale"],
+      };
+
+      const serviceAreaIndex = Object.entries(industryMap).map(([service, relevantIndustries]) => {
+        const marketDemand = prospects.filter(p => {
+          const ind = p.broaderIndustry || p.industry;
+          return relevantIndustries.includes(ind);
+        }).length;
+
+        const existingBase = customers.filter(c => {
+          return relevantIndustries.some(ri => c.industryGroup.toLowerCase().includes(ri.toLowerCase().split(" ")[0]));
+        }).length;
+
+        const amsServiceWeights: Record<string, number> = {
+          "S/4HANA Transformation": 0.8,
+          "RISE with SAP / Cloud": 0.6,
+          "Application Management Services": 1.0,
+          "SAP BTP & Integration": 0.3,
+          "SuccessFactors / HCM": 0.2,
+          "Customer Experience / CX": 0.2,
+          "Data & Analytics": 0.4,
+          "Digital Supply Chain": 0.5,
+          "Sustainability Solutions": 0.15,
+          "Microsoft Fabric & Data Platform": 0.35,
+        };
+        const amsCountriesInScope = ["Singapore", "Malaysia", "Indonesia", "Australia"];
+        const amsInScope = ams.filter(a => a.category === "Matched" && amsCountriesInScope.includes(a.country));
+        const serviceWeight = amsServiceWeights[service] || 0.3;
+        const amsPresence = Math.round(amsInScope.length * serviceWeight);
+
+        const maxDemand = prospects.length;
+        const maxBase = Math.max(customers.length, 1);
+        const maxAMS = Math.max(ams.length, 1);
+
+        const normDemand = (marketDemand / maxDemand) * 100;
+        const normBase = (existingBase / maxBase) * 100;
+        const normAMS = (amsPresence / maxAMS) * 100;
+
+        const score = Math.round((normDemand * 0.4) + (normBase * 0.3) + (normAMS * 0.3));
+        const cappedScore = Math.min(score, 100);
+
+        return {
+          service,
+          marketDemand,
+          existingBase,
+          amsPresence,
+          score: cappedScore,
+          formula: `CSI = (marketDemand[${marketDemand}]/${maxDemand} × 0.4) + (existingBase[${existingBase}]/${maxBase} × 0.3) + (amsPresence[${amsPresence}]/${maxAMS} × 0.3) = ${cappedScore}/100`,
+          breakdown: {
+            demandComponent: Math.round(normDemand * 0.4),
+            baseComponent: Math.round(normBase * 0.3),
+            amsComponent: Math.round(normAMS * 0.3),
+          },
+        };
+      }).sort((a, b) => b.score - a.score);
+
+      const industryGroups = new Map<string, { total: number; migration: number; nttCustomers: number }>();
+      prospects.forEach(p => {
+        const ind = p.broaderIndustry || p.industry || "Other";
+        const entry = industryGroups.get(ind) || { total: 0, migration: 0, nttCustomers: 0 };
+        entry.total++;
+        if (p.migrationTarget === "Migration Target") entry.migration++;
+        if (p.nttCustomer === "Existing Customer") entry.nttCustomers++;
+        industryGroups.set(ind, entry);
+      });
+
+      const maxIndustryTotal = Math.max(...Array.from(industryGroups.values()).map(v => v.total), 1);
+      const maxIndustryCustomers = Math.max(...Array.from(industryGroups.values()).map(v => v.nttCustomers), 1);
+
+      const industryStrengthIndex = Array.from(industryGroups.entries())
+        .filter(([_, v]) => v.total >= 2)
+        .map(([industry, stats]) => {
+          const migrationRate = stats.total > 0 ? stats.migration / stats.total : 0;
+          const normPool = (stats.total / maxIndustryTotal) * 100;
+          const normMigRate = migrationRate * 100;
+          const normCustomers = (stats.nttCustomers / maxIndustryCustomers) * 100;
+          const score = Math.round((normPool * 0.35) + (normMigRate * 0.35) + (normCustomers * 0.3));
+
+          return {
+            industry,
+            prospectPool: stats.total,
+            migrationTargets: stats.migration,
+            migrationRate: Math.round(migrationRate * 100),
+            customerBase: stats.nttCustomers,
+            score: Math.min(score, 100),
+            formula: `ISI = (pool[${stats.total}]/${maxIndustryTotal} × 0.35) + (migRate[${Math.round(migrationRate * 100)}%] × 0.35) + (customers[${stats.nttCustomers}]/${maxIndustryCustomers} × 0.3) = ${Math.min(score, 100)}/100`,
+          };
+        })
+        .sort((a, b) => b.score - a.score);
+
+      const countryGroups = new Map<string, { prospects: number; migration: number; nttCustomers: number; amsCount: number; amsValue: number }>();
+      const focusCountries = ["Singapore", "Malaysia", "Indonesia", "Australia/NZ"];
+
+      focusCountries.forEach(c => countryGroups.set(c, { prospects: 0, migration: 0, nttCustomers: 0, amsCount: 0, amsValue: 0 }));
+
+      prospects.forEach(p => {
+        const entry = countryGroups.get(p.country);
+        if (entry) {
+          entry.prospects++;
+          if (p.migrationTarget === "Migration Target") entry.migration++;
+          if (p.nttCustomer === "Existing Customer") entry.nttCustomers++;
+        }
+      });
+
+      ams.forEach(a => {
+        const country = a.country === "Australia" ? "Australia/NZ" : a.country;
+        const entry = countryGroups.get(country);
+        if (entry) {
+          entry.amsCount++;
+          entry.amsValue += a.amsContractValue;
+        }
+      });
+
+      const maxProspects = Math.max(...Array.from(countryGroups.values()).map(v => v.prospects), 1);
+      const maxAMSCount = Math.max(...Array.from(countryGroups.values()).map(v => v.amsCount), 1);
+
+      const geographyIndex = Array.from(countryGroups.entries()).map(([country, stats]) => {
+        const normProspects = (stats.prospects / maxProspects) * 100;
+        const migRate = stats.prospects > 0 ? (stats.migration / stats.prospects) : 0;
+        const normMig = migRate * 100;
+        const normNTT = stats.prospects > 0 ? (stats.nttCustomers / stats.prospects) * 100 : 0;
+        const normAMS = (stats.amsCount / maxAMSCount) * 100;
+
+        const score = Math.round((normProspects * 0.3) + (normMig * 0.25) + (normNTT * 0.2) + (normAMS * 0.25));
+
+        return {
+          country,
+          prospectCount: stats.prospects,
+          migrationTargets: stats.migration,
+          existingCustomers: stats.nttCustomers,
+          amsCustomers: stats.amsCount,
+          amsContractValue: stats.amsValue,
+          score: Math.min(score, 100),
+          formula: `GSI = (prospects[${stats.prospects}]/${maxProspects} × 0.3) + (migRate[${Math.round(migRate * 100)}%] × 0.25) + (nttRate[${Math.round(normNTT)}%] × 0.2) + (ams[${stats.amsCount}]/${maxAMSCount} × 0.25) = ${Math.min(score, 100)}/100`,
+        };
+      }).sort((a, b) => b.score - a.score);
+
+      const competitors: Record<string, { name: string; strengths: string[]; weakAreas: string[]; apacFocus: string; sapTier: string; aiCapability: string; marketShare: string }> = {
+        accenture: {
+          name: "Accenture",
+          strengths: ["S/4HANA Transformation", "RISE with SAP / Cloud", "Data & Analytics", "Customer Experience / CX"],
+          weakAreas: ["Application Management Services"],
+          apacFocus: "Broad coverage, premium pricing",
+          sapTier: "SAP Platinum Partner",
+          aiCapability: "#1 AI consulting, $4.1B GenAI bookings, 22% market share",
+          marketShare: "~18% APAC SAP services",
+        },
+        deloitte: {
+          name: "Deloitte",
+          strengths: ["S/4HANA Transformation", "RISE with SAP / Cloud", "Sustainability Solutions", "SuccessFactors / HCM"],
+          weakAreas: ["Application Management Services", "Microsoft Fabric & Data Platform"],
+          apacFocus: "Strong in Australia, growing SEA",
+          sapTier: "SAP Global Strategic Partner",
+          aiCapability: "Brownfield+ AI migration accelerators, SAP Green Ledger",
+          marketShare: "~15% APAC SAP services",
+        },
+        tcs: {
+          name: "TCS",
+          strengths: ["S/4HANA Transformation", "Application Management Services", "Data & Analytics", "Digital Supply Chain"],
+          weakAreas: ["Sustainability Solutions", "Customer Experience / CX"],
+          apacFocus: "IDC Leader APAC, cost advantage from India delivery",
+          sapTier: "SAP Platinum Partner",
+          aiCapability: "TCS Pace Port, Agile Innovation Cloud",
+          marketShare: "~12% APAC SAP services",
+        },
+        infosys: {
+          name: "Infosys",
+          strengths: ["S/4HANA Transformation", "RISE with SAP / Cloud", "Digital Supply Chain"],
+          weakAreas: ["Sustainability Solutions", "Microsoft Fabric & Data Platform"],
+          apacFocus: "Strong manufacturing/retail, India base",
+          sapTier: "SAP Platinum Partner",
+          aiCapability: "200 S/4HANA cloud projects, $800M AI bookings",
+          marketShare: "~8% APAC SAP services",
+        },
+        wipro: {
+          name: "Wipro",
+          strengths: ["S/4HANA Transformation", "Application Management Services", "SAP BTP & Integration"],
+          weakAreas: ["Customer Experience / CX", "Sustainability Solutions"],
+          apacFocus: "Hybrid cloud, 45% Azure/36% AWS SAP customers",
+          sapTier: "SAP Platinum Partner",
+          aiCapability: "Blockchain supply chain, hybrid cloud AI",
+          marketShare: "~6% APAC SAP services",
+        },
+        ibm: {
+          name: "IBM",
+          strengths: ["RISE with SAP / Cloud", "SAP BTP & Integration", "Data & Analytics"],
+          weakAreas: ["Application Management Services", "Digital Supply Chain"],
+          apacFocus: "Infrastructure leader, 15 countries hybrid cloud",
+          sapTier: "SAP Global Strategic Partner",
+          aiCapability: "Power Virtual Server for RISE, 90-day migration, watsonx",
+          marketShare: "~7% APAC SAP services",
+        },
+      };
+
+      const competitiveMatrix = serviceAreaIndex.map(sa => {
+        const competitorsInArea = Object.values(competitors).filter(c => c.strengths.includes(sa.service));
+        const competitorCount = competitorsInArea.length;
+        const competitorsWeak = Object.values(competitors).filter(c => c.weakAreas.includes(sa.service));
+
+        let position: string;
+        let reasoning: string;
+
+        if (sa.score >= 60 && competitorCount <= 2) {
+          position = "Lead";
+          reasoning = `Strong capability (CSI ${sa.score}) with only ${competitorCount} major competitors`;
+        } else if (sa.score >= 50 && competitorCount <= 3) {
+          position = "Compete";
+          reasoning = `Good capability (CSI ${sa.score}) competing with ${competitorCount} players`;
+        } else if (sa.score >= 30 && competitorsWeak.length >= 2) {
+          position = "Niche";
+          reasoning = `Moderate capability (CSI ${sa.score}) but ${competitorsWeak.length} competitors are weak here`;
+        } else {
+          position = "Develop";
+          reasoning = `Growing area (CSI ${sa.score}) with ${competitorCount} established competitors`;
+        }
+
+        const advantageScore = Math.round(
+          (sa.score * 0.4) +
+          ((6 - competitorCount) / 6 * 100 * 0.3) +
+          (competitorsWeak.length / 6 * 100 * 0.3)
+        );
+
+        return {
+          service: sa.service,
+          position,
+          nttScore: sa.score,
+          competitorCount,
+          competitorsStrong: competitorsInArea.map(c => c.name),
+          competitorsWeak: competitorsWeak.map(c => c.name),
+          advantageScore: Math.min(advantageScore, 100),
+          reasoning,
+          formula: `AdvScore = (CSI[${sa.score}] × 0.4) + (gap[(6-${competitorCount})/6] × 0.3) + (weakComp[${competitorsWeak.length}/6] × 0.3) = ${Math.min(advantageScore, 100)}/100`,
+        };
+      }).sort((a, b) => b.advantageScore - a.advantageScore);
+
+      const aiPlatforms = [
+        {
+          name: "SAP Joule",
+          category: "AI Copilot",
+          nttCapability: "Embedded in S/4HANA Cloud — all 193 migration targets are Joule-ready",
+          demandIndicator: prospects.filter(p => p.migrationTarget === "Migration Target").length,
+          demandLabel: "Migration targets (Joule-eligible)",
+          nttDifferentiator: "RISE with SAP Validated Partner (1 of 8 globally)",
+          maturity: "Production",
+        },
+        {
+          name: "SAP BTP AI Services",
+          category: "AI Platform",
+          nttCapability: "AI Core, AI Launchpad, HANA Vector Engine integration",
+          demandIndicator: prospects.length,
+          demandLabel: "All SAP prospects (BTP-eligible)",
+          nttDifferentiator: "GenAI Connector — 12 weeks to production",
+          maturity: "Production",
+        },
+        {
+          name: "Microsoft Fabric",
+          category: "Data & Analytics Platform",
+          nttCapability: "24,000+ Microsoft certified specialists, dedicated Global BU for Microsoft Cloud",
+          demandIndicator: Math.round(prospects.length * 0.7),
+          demandLabel: "Estimated prospects needing unified data analytics",
+          nttDifferentiator: "2025 Microsoft GSI Growth Champion; SAP BDC Connect for Fabric (zero-copy)",
+          maturity: "Growth",
+        },
+        {
+          name: "Azure OpenAI / AI Foundry",
+          category: "GenAI Platform",
+          nttCapability: "Virtual SAP Consultant on Azure Marketplace (GPT-4o); 70% dev time reduction",
+          demandIndicator: Math.round(prospects.length * 0.6),
+          demandLabel: "Estimated GenAI-applicable prospect base",
+          nttDifferentiator: "Production tool saving 50-70% cost; GenAI Accelerated Program saves 100 dev days",
+          maturity: "Production",
+        },
+        {
+          name: "GenAI Consulting",
+          category: "Advisory & Implementation",
+          nttCapability: "AI Exploration Workshops, GenAI Playbook with industry use cases",
+          demandIndicator: prospects.length,
+          demandLabel: "All prospects (cross-industry GenAI demand)",
+          nttDifferentiator: "Pre-built use cases: email order automation (4wks), AI checkout assistant (4wks), contract guardian",
+          maturity: "Production",
+        },
+        {
+          name: "Intelligent Automation",
+          category: "RPA + AI",
+          nttCapability: "Process automation, AI-powered testing, SAP Build low-code/pro-code",
+          demandIndicator: prospects.filter(p => ["Discrete Manufacturing", "CPG", "Energy & Utilities", "Energy & Utility"].includes(p.broaderIndustry || p.industry)).length,
+          demandLabel: "Manufacturing/Energy prospects (automation priority)",
+          nttDifferentiator: "SAP Build integration for citizen developer enablement",
+          maturity: "Growth",
+        },
+      ];
+
+      const aiCountryReadiness = [
+        {
+          country: "Singapore",
+          enterpriseAIAdoption: 48,
+          populationAIUsage: 66,
+          govtInvestmentBn: 0.5,
+          govtInvestmentDesc: "National AI Strategy 2.0, AI Verify framework, ~$500M govt programs",
+          prospectCount: countryGroups.get("Singapore")?.prospects || 0,
+          amsPresence: countryGroups.get("Singapore")?.amsCount || 0,
+          keyTrend: "Regional AI hub, 170K businesses using AI, highest per-capita adoption in SEA",
+          score: 0,
+          formula: "",
+        },
+        {
+          country: "Malaysia",
+          enterpriseAIAdoption: 27,
+          populationAIUsage: 35,
+          govtInvestmentBn: 4.2,
+          govtInvestmentDesc: "$2.2B Microsoft + $2B Google DC investment in AI infrastructure",
+          prospectCount: countryGroups.get("Malaysia")?.prospects || 0,
+          amsPresence: countryGroups.get("Malaysia")?.amsCount || 0,
+          keyTrend: "Fastest growing AI market in SEA, 630K new AI-adopting businesses in 2025",
+          score: 0,
+          formula: "",
+        },
+        {
+          country: "Indonesia",
+          enterpriseAIAdoption: 28,
+          populationAIUsage: 42,
+          govtInvestmentBn: 1.7,
+          govtInvestmentDesc: "National AI Strategy (Stranas KA), $1.7B tech/AI investment pipeline",
+          prospectCount: countryGroups.get("Indonesia")?.prospects || 0,
+          amsPresence: countryGroups.get("Indonesia")?.amsCount || 0,
+          keyTrend: "5.9M businesses adopted AI in 2024 (10/minute), massive scale opportunity",
+          score: 0,
+          formula: "",
+        },
+        {
+          country: "Australia/NZ",
+          enterpriseAIAdoption: 35,
+          populationAIUsage: 40,
+          govtInvestmentBn: 1.0,
+          govtInvestmentDesc: "National AI Centre, responsible AI framework, $1B+ private investment",
+          prospectCount: countryGroups.get("Australia/NZ")?.prospects || 0,
+          amsPresence: countryGroups.get("Australia/NZ")?.amsCount || 0,
+          keyTrend: "Mature enterprise market, regulated sector focus, deeper AI governance adoption",
+          score: 0,
+          formula: "",
+        },
+      ];
+
+      const maxAIProspects = Math.max(...aiCountryReadiness.map(c => c.prospectCount), 1);
+      const maxAIAMS = Math.max(...aiCountryReadiness.map(c => c.amsPresence), 1);
+      const maxGovtInvest = Math.max(...aiCountryReadiness.map(c => c.govtInvestmentBn), 0.1);
+
+      aiCountryReadiness.forEach(c => {
+        const normAdoption = c.enterpriseAIAdoption;
+        const normProspects = (c.prospectCount / maxAIProspects) * 100;
+        const govtScore = Math.round((c.govtInvestmentBn / maxGovtInvest) * 100);
+        const normAMS = (c.amsPresence / maxAIAMS) * 100;
+
+        c.score = Math.round((normAdoption * 0.3) + (normProspects * 0.3) + (govtScore * 0.2) + (normAMS * 0.2));
+        c.formula = `AIR = (adoption[${c.enterpriseAIAdoption}%] × 0.3) + (prospects[${c.prospectCount}]/${maxAIProspects} × 0.3) + (govtInvest[$${c.govtInvestmentBn}B/${maxGovtInvest}B=${govtScore}] × 0.2) + (ams[${c.amsPresence}]/${maxAIAMS} × 0.2) = ${c.score}/100`;
+      });
+
+      aiCountryReadiness.sort((a, b) => b.score - a.score);
+
+      const techAffinityWeights: Record<string, number> = {
+        "Tech/Telco/Media": 95, "BFSI": 80, "Banking": 80,
+        "Discrete Manufacturing": 70, "CPG": 65, "Energy & Utilities": 60, "Energy & Utility": 60,
+        "Retail/Wholesale": 55, "Retail / Wholesale": 55, "Retail": 55,
+        "Pharma / Lifesciences": 65, "Pharma/Healthcare": 65, "Automotive": 70,
+        "Mining": 50, "Public Sector": 45, "Electronics": 75,
+        "Professional Services": 60, "Manufacturing": 70,
+        "Logistics & Transportation": 55, "Others": 40,
+      };
+
+      const aiIndustryReadiness = Array.from(industryGroups.entries())
+        .filter(([_, v]) => v.total >= 2)
+        .map(([industry, stats]) => {
+          const migRate = stats.total > 0 ? stats.migration / stats.total : 0;
+          const techAffinity = techAffinityWeights[industry] || 40;
+          const normMig = (stats.migration / Math.max(...Array.from(industryGroups.values()).map(v => v.migration), 1)) * 100;
+          const normSize = (stats.total / maxIndustryTotal) * 100;
+
+          const score = Math.round((normMig * 0.4) + (techAffinity * 0.3) + (normSize * 0.3));
+          return {
+            industry,
+            prospectCount: stats.total,
+            migrationTargets: stats.migration,
+            migrationRate: Math.round(migRate * 100),
+            techAffinityScore: techAffinity,
+            aiReadinessScore: Math.min(score, 100),
+            formula: `AIR = (migration[${stats.migration}]/max × 0.4) + (techAffinity[${techAffinity}] × 0.3) + (size[${stats.total}]/${maxIndustryTotal} × 0.3) = ${Math.min(score, 100)}/100`,
+          };
+        })
+        .sort((a, b) => b.aiReadinessScore - a.aiReadinessScore);
+
+      const strategicFocus = competitiveMatrix
+        .map(cm => {
+          const serviceIndustries = industryMap[cm.service] || [];
+          const matchingIndustries = industryStrengthIndex.filter((ind: any) =>
+            serviceIndustries.some(si => si.toLowerCase() === ind.industry.toLowerCase())
+          );
+          const avgIndustryScore = matchingIndustries.length > 0
+            ? Math.round(matchingIndustries.reduce((s: number, i: any) => s + i.score, 0) / matchingIndustries.length)
+            : 0;
+          const focusScore = Math.round(
+            (cm.advantageScore * 0.4) + (cm.nttScore * 0.3) + (avgIndustryScore * 0.3)
+          );
+          return {
+            area: cm.service,
+            position: cm.position,
+            competitiveAdvantage: cm.advantageScore,
+            capabilityStrength: cm.nttScore,
+            marketDemand: avgIndustryScore,
+            matchingIndustryCount: matchingIndustries.length,
+            focusScore: Math.min(focusScore, 100),
+            recommendation: cm.position === "Lead" ? "Defend & Scale" :
+              cm.position === "Compete" ? "Invest to Win" :
+              cm.position === "Niche" ? "Targeted Growth" : "Build Capability",
+            formula: `Focus = (advScore[${cm.advantageScore}] × 0.4) + (CSI[${cm.nttScore}] × 0.3) + (industryDemand[${avgIndustryScore} from ${matchingIndustries.length} industries] × 0.3) = ${Math.min(focusScore, 100)}/100`,
+          };
+        })
+        .sort((a, b) => b.focusScore - a.focusScore)
+        .slice(0, 7);
+
+      const nttDifferentiators = {
+        awards: [
+          "Everest Group Leader & Star Performer — SAP Business Application Services 2025",
+          "IDC MarketScape Leader — Asia/Pacific SAP Implementation Services 2024",
+          "4 SAP Pinnacle Awards 2025",
+          "Microsoft GSI Growth Champion Partner of the Year 2025",
+          "RISE with SAP Validated Partner (1 of 8 globally)",
+        ],
+        aiStats: {
+          virtualConsultantDevReduction: "70%",
+          virtualConsultantCostReduction: "50-70%",
+          genaiDeploymentWeeks: 12,
+          genaiAcceleratorDaysSaved: 100,
+          microsoftCertifiedSpecialists: "24,000+",
+          sapConsultants: "14,400+",
+          globalCustomers: "10,000+",
+          agenticAIOpportunities: "~100 enterprise opportunities in 90 days",
+        },
+      };
+
+      res.json({
+        serviceAreaIndex,
+        industryStrengthIndex,
+        geographyIndex,
+        competitiveMatrix,
+        competitors: Object.values(competitors),
+        aiPlatforms,
+        aiCountryReadiness,
+        aiIndustryReadiness,
+        strategicFocus,
+        nttDifferentiators,
+        metadata: {
+          totalProspects: prospects.length,
+          totalCustomers: customers.length,
+          totalAMS: ams.length,
+          generatedAt: new Date().toISOString(),
+        },
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.get("/api/capabilities", (_req, res) => {
     res.json({
       companyOverview: {
