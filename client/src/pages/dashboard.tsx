@@ -297,6 +297,59 @@ export default function Dashboard() {
         </div>
       </div>
 
+      <div>
+        <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+          <Layers className="w-5 h-5 text-primary" />
+          NTT DATA Capability Summary
+        </h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" data-testid="capability-tiles">
+          {(topCapabilities || []).map((cap: any, i: number) => {
+            const icons = [Zap, Shield, TrendingUp, BarChart3, Layers];
+            const tileThemes = [
+              { text: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-900/20", border: "border-blue-200 dark:border-blue-800", bar: "bg-blue-500" },
+              { text: "text-purple-600", bg: "bg-purple-50 dark:bg-purple-900/20", border: "border-purple-200 dark:border-purple-800", bar: "bg-purple-500" },
+              { text: "text-teal-600", bg: "bg-teal-50 dark:bg-teal-900/20", border: "border-teal-200 dark:border-teal-800", bar: "bg-teal-500" },
+              { text: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-900/20", border: "border-amber-200 dark:border-amber-800", bar: "bg-amber-500" },
+              { text: "text-rose-600", bg: "bg-rose-50 dark:bg-rose-900/20", border: "border-rose-200 dark:border-rose-800", bar: "bg-rose-500" },
+            ];
+            const Icon = icons[i % icons.length];
+            const theme = tileThemes[i % tileThemes.length];
+            return (
+              <Card key={cap.service} className={`border ${theme.border}`} data-testid={`capability-tile-${i}`}>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Icon className={`w-4 h-4 ${theme.text}`} />
+                    <p className="text-xs font-semibold truncate">{cap.service}</p>
+                  </div>
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Strength</p>
+                      <p className={`text-lg font-bold ${theme.text}`}>{cap.score}%</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] text-muted-foreground">Demand</p>
+                      <p className="text-sm font-medium">{cap.marketDemand}</p>
+                    </div>
+                  </div>
+                  <div className="mt-2 w-full bg-muted rounded-full h-1.5">
+                    <div className={`h-1.5 rounded-full ${theme.bar}`} style={{ width: `${cap.score}%` }} />
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-4 mt-2 text-[10px] text-muted-foreground px-1">
+          <span>{companySnapshot.sapPartnerStatus}</span>
+          <span>·</span>
+          <span>RISE with SAP Validated (1 of 8 globally)</span>
+          <span>·</span>
+          <span>{companySnapshot.consultants} SAP consultants</span>
+          <span>·</span>
+          <span>{companySnapshot.datacenters} data centers</span>
+        </div>
+      </div>
+
       <MarketFunnel marketOpportunity={marketOpportunity} gtmSummary={gtmSummary} tamMethodology={tamMethodology} />
 
       <div>
