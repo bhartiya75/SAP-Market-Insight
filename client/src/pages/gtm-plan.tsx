@@ -260,10 +260,15 @@ export default function GTMPlan() {
                       <p className={`text-xl font-bold ${colors.text}`} data-testid={`text-tier-count-${i}`}>{tier.count}</p>
                     </div>
                     <div className={`p-2.5 rounded-md ${colors.bg}`}>
-                      <p className="text-[10px] text-muted-foreground">Pipeline</p>
+                      <p className="text-[10px] text-muted-foreground">Y1 Pipeline</p>
                       <FormulaPopover formula={tier.formula}>
-                        <p className={`text-xl font-bold ${colors.text}`} data-testid={`text-tier-pipeline-${i}`}>${tier.pipelinePotentialM}M</p>
+                        <p className={`text-xl font-bold ${colors.text}`} data-testid={`text-tier-pipeline-${i}`}>
+                          ${tier.y1PipelineM != null ? tier.y1PipelineM : tier.pipelinePotentialM}M
+                        </p>
                       </FormulaPopover>
+                      {tier.penetrationRateY1Pct && (
+                        <p className="text-[9px] text-muted-foreground mt-0.5">{tier.penetrationRateY1Pct}% pen · {tier.activeAccountsY1} active</p>
+                      )}
                     </div>
                   </div>
 
@@ -346,7 +351,7 @@ export default function GTMPlan() {
                   <div key={tier.tier} className="flex items-center gap-2">
                     <div className={`w-3 h-3 rounded-sm ${colors.bar}`} />
                     <span className="text-xs">{tier.tier}: {tier.count} ({pct}%)</span>
-                    <span className="text-xs font-bold">${tier.pipelinePotentialM}M</span>
+                    <span className="text-xs font-bold">${tier.y1PipelineM != null ? tier.y1PipelineM : tier.pipelinePotentialM}M</span>
                   </div>
                 );
               })}

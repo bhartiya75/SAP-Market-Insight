@@ -9,10 +9,213 @@ import {
 import {
   Building2, Users, Target, TrendingUp, Globe, BarChart3, ArrowRight,
   DollarSign, Award, Briefcase, Shield, Layers, Zap, ChevronRight, MapPin,
+  Info, ChevronDown, ChevronUp,
 } from "lucide-react";
+import { useState } from "react";
 import { Link } from "wouter";
 
 const COLORS = ["hsl(211, 100%, 45%)", "hsl(150, 60%, 40%)", "hsl(280, 55%, 45%)", "hsl(30, 85%, 50%)", "hsl(195, 85%, 38%)", "hsl(350, 65%, 50%)"];
+
+function MarketFunnel({ marketOpportunity, gtmSummary, tamMethodology }: any) {
+  const [showMethodology, setShowMethodology] = useState(false);
+  const tam = tamMethodology?.tam;
+  const infl = tamMethodology?.influenceable;
+
+  return (
+    <div>
+      <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+        <Target className="w-5 h-5 text-primary" />
+        Market Opportunity Funnel
+      </h2>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-0 relative" data-testid="opportunity-kpis">
+        <div className="relative">
+          <Card className="border-2 border-slate-300 dark:border-slate-600 h-full" data-testid="kpi-tam">
+            <CardContent className="p-5">
+              <div className="flex items-center gap-1.5 mb-1">
+                <Globe className="w-4 h-4 text-slate-500" />
+                <p className="text-sm text-muted-foreground">SAP TAM</p>
+              </div>
+              <p className="text-3xl font-bold text-slate-700 dark:text-slate-300" data-testid="text-tam-value">
+                ${(marketOpportunity.totalSAPMarketM / 1000).toFixed(1)}B
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">Total SAP services market</p>
+              <p className="text-xs text-muted-foreground">SG + MY + ID + ANZ</p>
+            </CardContent>
+          </Card>
+          <div className="hidden lg:flex absolute right-[-14px] top-1/2 -translate-y-1/2 z-10">
+            <ChevronRight className="w-7 h-7 text-muted-foreground/40" />
+          </div>
+        </div>
+
+        <div className="relative">
+          <Card className="border-2 border-blue-200 dark:border-blue-800 h-full" data-testid="kpi-influenceable">
+            <CardContent className="p-5">
+              <div className="flex items-center gap-1.5 mb-1">
+                <Target className="w-4 h-4 text-blue-500" />
+                <p className="text-sm text-muted-foreground">Influenceable Market</p>
+              </div>
+              <p className="text-3xl font-bold text-blue-600" data-testid="text-market-value">
+                ${marketOpportunity.influenceableMarketM}M
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">{marketOpportunity.marketGrowthTo530M}</p>
+              <p className="text-xs text-muted-foreground">
+                {Math.round(marketOpportunity.influenceableMarketM / marketOpportunity.totalSAPMarketM * 100)}% of TAM
+              </p>
+            </CardContent>
+          </Card>
+          <div className="hidden lg:flex absolute right-[-14px] top-1/2 -translate-y-1/2 z-10">
+            <ChevronRight className="w-7 h-7 text-muted-foreground/40" />
+          </div>
+        </div>
+
+        <div className="relative">
+          <Card className="border-2 border-purple-200 dark:border-purple-800 h-full" data-testid="kpi-pipeline">
+            <CardContent className="p-5">
+              <div className="flex items-center gap-1.5 mb-1">
+                <BarChart3 className="w-4 h-4 text-purple-500" />
+                <p className="text-sm text-muted-foreground">Y1 Pipeline</p>
+              </div>
+              <p className="text-3xl font-bold text-purple-600" data-testid="text-pipeline-value">
+                ${gtmSummary.pipelineY1M}M
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {Math.round(gtmSummary.pipelineY1M / marketOpportunity.influenceableMarketM * 100)}% of influenceable
+              </p>
+              <p className="text-xs text-muted-foreground">3Y: ${gtmSummary.threeYearPipelineM}M</p>
+            </CardContent>
+          </Card>
+          <div className="hidden lg:flex absolute right-[-14px] top-1/2 -translate-y-1/2 z-10">
+            <ChevronRight className="w-7 h-7 text-muted-foreground/40" />
+          </div>
+        </div>
+
+        <Card className="border-2 border-emerald-200 dark:border-emerald-800 h-full" data-testid="kpi-revenue">
+          <CardContent className="p-5">
+            <div className="flex items-center gap-1.5 mb-1">
+              <DollarSign className="w-4 h-4 text-emerald-500" />
+              <p className="text-sm text-muted-foreground">Y1 Expected Revenue</p>
+            </div>
+            <p className="text-3xl font-bold text-emerald-600" data-testid="text-revenue-value">
+              ${gtmSummary.revenueY1M}M
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {gtmSummary.blendedWinRatePct}% blended win rate
+            </p>
+            <p className="text-xs text-muted-foreground">3Y: ${gtmSummary.threeYearRevenueM}M</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {tamMethodology && (
+        <div className="mt-3">
+          <button
+            onClick={() => setShowMethodology(!showMethodology)}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded hover:bg-muted/50"
+            data-testid="btn-methodology-toggle"
+          >
+            <Info className="w-3.5 h-3.5" />
+            <span>How we calculate these numbers</span>
+            {showMethodology ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+
+          {showMethodology && (
+            <Card className="mt-2 border-dashed" data-testid="methodology-panel">
+              <CardContent className="p-5 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <h4 className="text-sm font-semibold flex items-center gap-1.5 mb-2">
+                      <Globe className="w-3.5 h-3.5 text-slate-500" />
+                      {tam?.label}
+                    </h4>
+                    <p className="text-xs text-muted-foreground mb-2">{tam?.description}</p>
+                    <div className="space-y-1">
+                      {tam?.countryBreakdown?.map((c: any) => (
+                        <div key={c.country} className="flex items-center justify-between text-xs px-2 py-1 bg-muted/30 rounded">
+                          <span className="font-medium">{c.country}</span>
+                          <span className="text-muted-foreground">${c.marketM}M — {c.note}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-2 italic">Source: {tam?.source}</p>
+                  </div>
+
+                  <div>
+                    <h4 className="text-sm font-semibold flex items-center gap-1.5 mb-2">
+                      <Target className="w-3.5 h-3.5 text-blue-500" />
+                      {infl?.label}
+                    </h4>
+                    <p className="text-xs text-muted-foreground mb-2">{infl?.description}</p>
+                    <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded text-xs font-mono mb-2">
+                      {infl?.formula}
+                    </div>
+                    <div className="space-y-1">
+                      {infl?.factors?.map((f: string, i: number) => (
+                        <p key={i} className="text-xs text-muted-foreground flex gap-1.5">
+                          <span className="text-blue-500 shrink-0">-</span>
+                          {f}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t">
+                  <div>
+                    <h4 className="text-sm font-semibold flex items-center gap-1.5 mb-2">
+                      <BarChart3 className="w-3.5 h-3.5 text-purple-500" />
+                      {tamMethodology.pipeline?.label}
+                    </h4>
+                    <p className="text-xs text-muted-foreground mb-2">{tamMethodology.pipeline?.description}</p>
+                    {tamMethodology.pipeline?.model && Object.entries(tamMethodology.pipeline.model).map(([k, v]: [string, any]) => (
+                      <p key={k} className="text-xs text-muted-foreground mb-1">
+                        <span className="font-medium capitalize">{k}:</span> {v}
+                      </p>
+                    ))}
+                  </div>
+
+                  <div>
+                    <h4 className="text-sm font-semibold flex items-center gap-1.5 mb-2">
+                      <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
+                      {tamMethodology.revenue?.label}
+                    </h4>
+                    <p className="text-xs text-muted-foreground mb-2">{tamMethodology.revenue?.description}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {tamMethodology.revenue?.winRates && Object.entries(tamMethodology.revenue.winRates).map(([k, v]: [string, any]) => (
+                        <div key={k} className="text-xs px-2 py-1 bg-muted/30 rounded flex justify-between">
+                          <span className="font-medium capitalize">{k}</span>
+                          <span className="text-emerald-600">{v}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Blended win rate: {tamMethodology.revenue?.blendedWinRatePct}%
+                    </p>
+                  </div>
+                </div>
+
+                {infl?.growthTrajectory && (
+                  <div className="pt-3 border-t">
+                    <h4 className="text-sm font-semibold mb-2">Growth Trajectory</h4>
+                    <div className="grid grid-cols-3 gap-3">
+                      {infl.growthTrajectory.map((g: any) => (
+                        <div key={g.year} className="text-xs p-2 bg-muted/30 rounded">
+                          <p className="font-semibold">{g.year}: ${g.marketM}M</p>
+                          {g.growthPct && <p className="text-emerald-600">+{g.growthPct}% YoY</p>}
+                          <p className="text-muted-foreground mt-0.5">{g.driver}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { data, isLoading } = useQuery<any>({ queryKey: ["/api/executive-summary"] });
@@ -36,7 +239,7 @@ export default function Dashboard() {
 
   if (!data) return null;
 
-  const { companySnapshot, marketOpportunity, gtmSummary, topCapabilities, strategicAlignment, countrySnapshot } = data;
+  const { companySnapshot, marketOpportunity, gtmSummary, tamMethodology, topCapabilities, strategicAlignment, countrySnapshot } = data;
 
   const tierData = [
     { name: "Strategic", value: gtmSummary.tierDistribution.strategic, fill: COLORS[0] },
@@ -94,38 +297,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div>
-        <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
-          <Target className="w-5 h-5 text-primary" />
-          The Opportunity
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="opportunity-kpis">
-          <Card className="border-2 border-blue-200 dark:border-blue-800" data-testid="kpi-market">
-            <CardContent className="p-5">
-              <p className="text-sm text-muted-foreground mb-1">Influenceable Market</p>
-              <p className="text-3xl font-bold text-blue-600" data-testid="text-market-value">${marketOpportunity.influenceableMarketM}M</p>
-              <p className="text-xs text-muted-foreground mt-1">{marketOpportunity.marketGrowthTo530M}</p>
-              <p className="text-xs text-muted-foreground">of ${(marketOpportunity.totalSAPMarketM / 1000).toFixed(1)}B total SAP market</p>
-            </CardContent>
-          </Card>
-          <Card className="border-2 border-purple-200 dark:border-purple-800" data-testid="kpi-pipeline">
-            <CardContent className="p-5">
-              <p className="text-sm text-muted-foreground mb-1">3-Year Pipeline</p>
-              <p className="text-3xl font-bold text-purple-600" data-testid="text-pipeline-value">${gtmSummary.threeYearPipelineM}M</p>
-              <p className="text-xs text-muted-foreground mt-1">Y1: ${gtmSummary.pipelineY1M}M ({gtmSummary.blendedWinRatePct}% blended WR)</p>
-              <p className="text-xs text-muted-foreground">{gtmSummary.totalAccounts} target accounts</p>
-            </CardContent>
-          </Card>
-          <Card className="border-2 border-emerald-200 dark:border-emerald-800" data-testid="kpi-revenue">
-            <CardContent className="p-5">
-              <p className="text-sm text-muted-foreground mb-1">3-Year Expected Revenue</p>
-              <p className="text-3xl font-bold text-emerald-600" data-testid="text-revenue-value">${gtmSummary.threeYearRevenueM}M</p>
-              <p className="text-xs text-muted-foreground mt-1">Y1: ${gtmSummary.revenueY1M}M · 3Y ROI: {gtmSummary.roi3YPct}%</p>
-              <p className="text-xs text-muted-foreground">${gtmSummary.investmentY1K}K Y1 investment</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      <MarketFunnel marketOpportunity={marketOpportunity} gtmSummary={gtmSummary} tamMethodology={tamMethodology} />
 
       <div>
         <h2 className="text-lg font-medium mb-3 flex items-center gap-2">

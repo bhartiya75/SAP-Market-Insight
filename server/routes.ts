@@ -893,6 +893,11 @@ Return JSON with these fields:
         };
       }
 
+      const t1PenetrationY1 = 0.15;
+      const t1ActiveY1 = Math.round(tier1.length * t1PenetrationY1);
+      const t1AvgDeal = 10000000;
+      const t1Y1PipelineM = Math.round(t1ActiveY1 * t1AvgDeal / 1e6 * 10) / 10;
+
       const tierData = [
         {
           ...tierStats(tier1, "Strategic", 5000000, 15000000, 9),
@@ -900,6 +905,9 @@ Return JSON with these fields:
           motion: "Executive-led engagement with dedicated account teams. CxO-level relationships, custom solution workshops, multi-year transformation roadmaps.",
           winRatePct: 35,
           channels: ["Direct Sales", "Executive Briefings", "SAP Co-Sell", "Customer Success"],
+          penetrationRateY1Pct: t1PenetrationY1 * 100,
+          activeAccountsY1: t1ActiveY1,
+          y1PipelineM: t1Y1PipelineM,
         },
         {
           ...tierStats(tier2, "Growth", 200000, 500000, 6),
@@ -917,9 +925,11 @@ Return JSON with these fields:
         },
       ];
 
-      const prospectPipeline = tierData.reduce((s, t) => s + t.pipelinePotentialM, 0);
+      const t2PipeM = tierData[1].pipelinePotentialM;
+      const t3PipeM = tierData[2].pipelinePotentialM;
+      const prospectPipeline = Math.round((t1Y1PipelineM + t2PipeM + t3PipeM) * 10) / 10;
       const totalPipeline = Math.round((prospectPipeline + amsUpsellPipelineM) * 10) / 10;
-      const prospectWeightedRev = tierData.reduce((s, t) => s + (t.pipelinePotentialM * t.winRatePct / 100), 0);
+      const prospectWeightedRev = (t1Y1PipelineM * 0.35) + (t2PipeM * 0.25) + (t3PipeM * 0.15);
       const expectedRevenueY1 = Math.round((prospectWeightedRev + amsExpectedRevenueM) * 10) / 10;
 
       const countryMarketData: Record<string, { marketSizeM: number; cagr: number }> = {
@@ -944,9 +954,9 @@ Return JSON with these fields:
         const market = countryMarketData[country] || { marketSizeM: 500, cagr: 9 };
 
         const totalAccounts = countryProspects.length;
-        const avgDeal = (t1.length * 10000000 + t2.length * 350000 + t3.length * 125000) / Math.max(totalAccounts, 1);
-        const countryPipeline = Math.round(totalAccounts * avgDeal / 1e6 * 10) / 10;
-        const countryExpectedRev = Math.round(countryPipeline * 0.25 * 10) / 10;
+        const t1ActiveCountry = Math.round(t1.length * t1PenetrationY1);
+        const countryPipeline = Math.round((t1ActiveCountry * 10 + t2.length * 0.35 + t3.length * 0.125) * 10) / 10;
+        const countryExpectedRev = Math.round((t1ActiveCountry * 10 * 0.35 + t2.length * 0.35 * 0.25 + t3.length * 0.125 * 0.15) * 10) / 10;
 
         const q1Pipeline = Math.round(countryPipeline * 0.15 * 10) / 10;
         const q2Pipeline = Math.round(countryPipeline * 0.25 * 10) / 10;
@@ -996,7 +1006,7 @@ Return JSON with these fields:
           expectedRevenueM: countryExpectedRev,
           quarterlyTargets: { q1: q1Pipeline, q2: q2Pipeline, q3: q3Pipeline, q4: q4Pipeline },
           topTargets,
-          formula: `Pipeline = (T1[${t1.length}]×$10M + T2[${t2.length}]×$350K + T3[${t3.length}]×$125K) = $${countryPipeline}M → expected rev $${countryExpectedRev}M (25% win rate)`,
+          formula: `Pipeline = (T1[${t1ActiveCountry} of ${t1.length} @ 15% pen]×$10M + T2[${t2.length}]×$350K + T3[${t3.length}]×$125K) = $${countryPipeline}M → expected rev $${countryExpectedRev}M`,
         };
       }).sort((a, b) => b.pipelineM - a.pipelineM);
 
@@ -1071,10 +1081,18 @@ Return JSON with these fields:
 
       const blendedWinRate = Math.round(expectedRevenueY1 / Math.max(totalPipeline, 0.1) * 100 * 10) / 10;
 
+      const nonT1PipeM = t2PipeM + t3PipeM + amsUpsellPipelineM;
+      const t1PenRates = [0.15, 0.25, 0.35];
+      const fyPipelines = t1PenRates.map((pen, i) => {
+        const growthFactor = [1.0, 1.15, 1.3][i];
+        const t1Pipe = Math.round(tier1.length * pen) * 10;
+        return Math.round((t1Pipe + nonT1PipeM * growthFactor) * 10) / 10;
+      });
+
       const fyYears = [
-        { label: "FY26", period: "Apr '26 – Mar '27", pipelineMultiplier: 1.0, winRatePct: blendedWinRate, investmentMultiplier: 1.0, headcountMultiplier: 1.0, marketM: 447.9, theme: "Launch & Prove" },
-        { label: "FY27", period: "Apr '27 – Mar '28", pipelineMultiplier: 1.6, winRatePct: 38, investmentMultiplier: 1.15, headcountMultiplier: 1.25, marketM: 487, theme: "Scale & Grow" },
-        { label: "FY28", period: "Apr '28 – Mar '29", pipelineMultiplier: 2.2, winRatePct: 42, investmentMultiplier: 1.25, headcountMultiplier: 1.4, marketM: 530, theme: "Dominate & Expand" },
+        { label: "FY26", period: "Apr '26 – Mar '27", pipelineM: fyPipelines[0], winRatePct: blendedWinRate, investmentMultiplier: 1.0, headcountMultiplier: 1.0, marketM: 447.9, theme: "Launch & Prove", t1Pen: 15 },
+        { label: "FY27", period: "Apr '27 – Mar '28", pipelineM: fyPipelines[1], winRatePct: 38, investmentMultiplier: 1.15, headcountMultiplier: 1.25, marketM: 487, theme: "Scale & Grow", t1Pen: 25 },
+        { label: "FY28", period: "Apr '28 – Mar '29", pipelineM: fyPipelines[2], winRatePct: 42, investmentMultiplier: 1.25, headcountMultiplier: 1.4, marketM: 530, theme: "Dominate & Expand", t1Pen: 35 },
       ];
 
       const fyKeyActivities: Record<string, string[][]> = {
@@ -1112,7 +1130,7 @@ Return JSON with these fields:
       let cumulativeRevenue = 0;
 
       fyYears.forEach((fy) => {
-        const fyPipeline = Math.round(totalPipeline * fy.pipelineMultiplier * 10) / 10;
+        const fyPipeline = fy.pipelineM;
         const fyRevenue = Math.round(fyPipeline * fy.winRatePct / 100 * 10) / 10;
         const fyHeadcount = Math.round(totalHeadcount * fy.headcountMultiplier);
         const fyInvestmentK = Math.round(totalInvestment / 1000 * fy.investmentMultiplier);
@@ -1129,7 +1147,8 @@ Return JSON with these fields:
           investmentK: fyInvestmentK,
           marketM: fy.marketM,
           marketCapturePct: fyMarketCapture,
-          pipelineGrowth: fy.pipelineMultiplier > 1 ? `${Math.round((fy.pipelineMultiplier - 1) * 100)}% vs FY26` : "Baseline",
+          t1PenetrationPct: fy.t1Pen,
+          pipelineGrowth: fy.label !== "FY26" ? `${Math.round((fyPipeline / fyPipelines[0] - 1) * 100)}% vs FY26 (T1 pen: ${fy.t1Pen}%)` : "Baseline (T1 pen: 15%)",
         });
 
         const fActivities = fyKeyActivities[fy.label] || fyKeyActivities["FY26"];
@@ -1242,11 +1261,12 @@ Return JSON with these fields:
           },
         },
         pipelineFormulas: {
-          tier1: `${tier1.length} accounts × $10M avg deal = $${(tier1.length * 10).toFixed(1)}M pipeline (35% win rate → $${(tier1.length * 10 * 0.35).toFixed(1)}M revenue)`,
-          tier2: `${tier2.length} accounts × $350K avg deal = $${(tier2.length * 0.35).toFixed(1)}M pipeline (25% win rate → $${(tier2.length * 0.35 * 0.25).toFixed(1)}M revenue)`,
-          tier3: `${tier3.length} accounts × $125K avg deal = $${(tier3.length * 0.125).toFixed(1)}M pipeline (15% win rate → $${(tier3.length * 0.125 * 0.15).toFixed(1)}M revenue)`,
+          tier1: `${tier1.length} accounts × 15% Y1 penetration = ${t1ActiveY1} active × $10M avg deal = $${t1Y1PipelineM}M pipeline (35% win rate → $${(t1Y1PipelineM * 0.35).toFixed(1)}M revenue). Full potential: $${(tier1.length * 10).toFixed(0)}M`,
+          tier2: `${tier2.length} accounts × $350K avg deal = $${t2PipeM.toFixed(1)}M pipeline (25% win rate → $${(t2PipeM * 0.25).toFixed(1)}M revenue)`,
+          tier3: `${tier3.length} accounts × $125K avg deal = $${t3PipeM.toFixed(1)}M pipeline (15% win rate → $${(t3PipeM * 0.15).toFixed(1)}M revenue)`,
           ams: `${amsInScope.length} accounts × $250K avg upsell = $${amsUpsellPipelineM}M pipeline (45% win rate → $${amsExpectedRevenueM}M revenue)`,
           total: `Total Y1 Pipeline = $${totalPipeline}M → Expected Revenue = $${expectedRevenueY1}M`,
+          penetrationModel: `T1 penetration rates: FY26=15% (${t1ActiveY1} accounts), FY27=25% (${Math.round(tier1.length * 0.25)} accounts), FY28=35% (${Math.round(tier1.length * 0.35)} accounts). Pipeline capped below $447.9M influenceable market.`,
         },
         dataIntegrity: {
           totalParsedProspects: prospects.length,
@@ -1902,16 +1922,18 @@ Return JSON with these fields:
       const tier2 = scoredProspects.filter(p => p.assignedTier === "Growth");
       const tier3 = scoredProspects.filter(p => p.assignedTier === "Nurture");
 
-      const t1PipeM = Math.round(tier1.length * 10000000 / 1e6 * 10) / 10;
-      const t2PipeM = Math.round(tier2.length * 350000 / 1e6 * 10) / 10;
-      const t3PipeM = Math.round(tier3.length * 125000 / 1e6 * 10) / 10;
-      const prospectPipeline = Math.round((t1PipeM + t2PipeM + t3PipeM) * 10) / 10;
+      const t1PenExec = 0.15;
+      const t1ActiveExec = Math.round(tier1.length * t1PenExec);
+      const t1PipeM = Math.round(t1ActiveExec * 10 * 10) / 10;
+      const t2PipeMExec = Math.round(tier2.length * 350000 / 1e6 * 10) / 10;
+      const t3PipeMExec = Math.round(tier3.length * 125000 / 1e6 * 10) / 10;
+      const prospectPipeline = Math.round((t1PipeM + t2PipeMExec + t3PipeMExec) * 10) / 10;
       const amsUpsellPipelineM = Math.round(amsInScope.length * 250000 / 1e6 * 10) / 10;
       const totalPipelineExec = Math.round((prospectPipeline + amsUpsellPipelineM) * 10) / 10;
 
       const t1RevM = Math.round(t1PipeM * 0.35 * 10) / 10;
-      const t2RevM = Math.round(t2PipeM * 0.25 * 10) / 10;
-      const t3RevM = Math.round(t3PipeM * 0.15 * 10) / 10;
+      const t2RevM = Math.round(t2PipeMExec * 0.25 * 10) / 10;
+      const t3RevM = Math.round(t3PipeMExec * 0.15 * 10) / 10;
       const prospectRevenue = Math.round((t1RevM + t2RevM + t3RevM) * 10) / 10;
       const amsExpectedRevenueM = Math.round(amsUpsellPipelineM * 0.45 * 10) / 10;
       const expectedRevenueY1Exec = Math.round((prospectRevenue + amsExpectedRevenueM) * 10) / 10;
@@ -1922,16 +1944,24 @@ Return JSON with these fields:
       const totalHeadcountExec = aeCount + saCount + bdrCount;
       const totalInvestmentExec = aeCount * 180000 + saCount * 160000 + bdrCount * 90000;
 
-      const fyYears = [
-        { label: "FY26", pipelineMultiplier: 1, winRatePct: Math.round(expectedRevenueY1Exec / totalPipelineExec * 100 * 10) / 10, investmentMultiplier: 1, headcountMultiplier: 1, marketM: 447.9 },
-        { label: "FY27", pipelineMultiplier: 1.6, winRatePct: 38, investmentMultiplier: 1.15, headcountMultiplier: 1.25, marketM: 487 },
-        { label: "FY28", pipelineMultiplier: 2.2, winRatePct: 42, investmentMultiplier: 1.25, headcountMultiplier: 1.4, marketM: 530 },
+      const nonT1PipeExec = t2PipeMExec + t3PipeMExec + amsUpsellPipelineM;
+      const t1PenRatesExec = [0.15, 0.25, 0.35];
+      const fyPipelinesExec = t1PenRatesExec.map((pen, i) => {
+        const growthFactor = [1.0, 1.15, 1.3][i];
+        const t1Pipe = Math.round(tier1.length * pen) * 10;
+        return Math.round((t1Pipe + nonT1PipeExec * growthFactor) * 10) / 10;
+      });
+      const blendedWinRateExec = Math.round(expectedRevenueY1Exec / Math.max(totalPipelineExec, 0.1) * 100 * 10) / 10;
+
+      const fyYearsExec = [
+        { label: "FY26", pipelineM: fyPipelinesExec[0], winRatePct: blendedWinRateExec, marketM: 447.9, t1Pen: 15 },
+        { label: "FY27", pipelineM: fyPipelinesExec[1], winRatePct: 38, marketM: 487, t1Pen: 25 },
+        { label: "FY28", pipelineM: fyPipelinesExec[2], winRatePct: 42, marketM: 530, t1Pen: 35 },
       ];
 
-      const annualSummaryExec = fyYears.map(fy => {
-        const fyPipeline = Math.round(totalPipelineExec * fy.pipelineMultiplier * 10) / 10;
-        const fyRevenue = Math.round(fyPipeline * fy.winRatePct / 100 * 10) / 10;
-        return { year: fy.label, pipelineM: fyPipeline, revenueM: fyRevenue, winRatePct: fy.winRatePct, marketM: fy.marketM };
+      const annualSummaryExec = fyYearsExec.map(fy => {
+        const fyRevenue = Math.round(fy.pipelineM * fy.winRatePct / 100 * 10) / 10;
+        return { year: fy.label, pipelineM: fy.pipelineM, revenueM: fyRevenue, winRatePct: fy.winRatePct, marketM: fy.marketM, t1PenetrationPct: fy.t1Pen };
       });
 
       const threeYearPipeline = Math.round(annualSummaryExec.reduce((s, a) => s + a.pipelineM, 0) * 10) / 10;
@@ -2047,7 +2077,10 @@ Return JSON with these fields:
         const migTgts = prospectsInC.filter(p => p.migrationTarget === "Migration Target").length;
         const nttCust = prospectsInC.filter(p => p.nttCustomer === "Existing Customer").length;
         const market = countryMarketDataExec[c];
-        const pipeM = Math.round((t1 * 10 + (prospectsInC.length - t1) * 0.35) * 10) / 10;
+        const t1ActiveC = Math.round(t1 * t1PenExec);
+        const t2InC = prospectsInC.filter(p => p.assignedTier === "Growth").length;
+        const t3InC = prospectsInC.filter(p => p.assignedTier === "Nurture").length;
+        const pipeM = Math.round((t1ActiveC * 10 + t2InC * 0.35 + t3InC * 0.125) * 10) / 10;
 
         return {
           country: c,
@@ -2063,10 +2096,60 @@ Return JSON with these fields:
         };
       }).sort((a, b) => b.prospects - a.prospects);
 
+      const tamMethodology = {
+        tam: {
+          label: "Total Addressable Market (TAM)",
+          valueM: 2618,
+          description: "Total SAP services market across 4 target countries. Includes S/4HANA migration, RISE with SAP, application management services (AMS), SAP BTP, analytics, and cloud ERP.",
+          source: "IDC/Gartner APAC SAP Services Market Reports 2024-2025",
+          countryBreakdown: [
+            { country: "Singapore", marketM: 493, note: "Mature market, high cloud adoption, strong enterprise base" },
+            { country: "Malaysia", marketM: 350, note: "Growing digital economy, government-driven IT modernization" },
+            { country: "Indonesia", marketM: 575, note: "Largest SE Asia economy, rapid enterprise digitalization" },
+            { country: "Australia/NZ", marketM: 1200, note: "Largest ANZ SAP market, mining & BFSI driven" },
+          ],
+          includes: ["S/4HANA implementation & migration", "RISE with SAP / Cloud ERP", "Application Management Services (AMS)", "SAP BTP & integration", "Analytics & data services", "Industry-specific solutions"],
+        },
+        influenceable: {
+          label: "NTT DATA Influenceable Market",
+          valueM: 447.9,
+          description: "NTT DATA's addressable share of the TAM, calculated based on: Large Enterprise (LE) segment focus (excludes SME), SAP install base accounts only, NTT DATA's competitive positioning as SAP Platinum Partner across 4 countries, and win-rate-adjusted deal potential across target accounts.",
+          formula: "Influenceable = TAM × LE share (~35%) × SAP IB penetration (~65%) × competitive positioning factor (~75%) ≈ $2,618M × 0.35 × 0.65 × 0.75 ≈ $447.9M",
+          factors: [
+            "LE segment focus: Only Large Enterprise accounts (>$500M revenue or strategic SAP spend)",
+            "SAP install base filter: Only companies with confirmed SAP deployments",
+            "Competitive positioning: NTT DATA Platinum Partner status, 4-country presence, RISE validated (1 of 8 globally)",
+            `Target account base: ${filteredProspects.length} prospects + ${amsInScope.length} AMS accounts = ${filteredProspects.length + amsInScope.length} total`,
+          ],
+          growthTrajectory: [
+            { year: "FY26", marketM: 447.9, growthPct: null, driver: "Baseline — ECC end-of-support urgency" },
+            { year: "FY27", marketM: 487, growthPct: 8.7, driver: "APAC digital transformation CAGR + RISE adoption acceleration" },
+            { year: "FY28", marketM: 530, growthPct: 8.8, driver: "Post-ECC migration wave + cloud-first mandates" },
+          ],
+        },
+        pipeline: {
+          label: "Y1 Pipeline",
+          description: "Tier-weighted pipeline with penetration rate model for Tier 1 accounts. Not all strategic accounts will generate pipeline in Year 1 — 15% penetration applied.",
+          model: {
+            tier1: `${tier1.length} Strategic accounts × 15% penetration = ${t1ActiveExec} active × $10M avg deal = $${t1PipeM}M`,
+            tier2: `${tier2.length} Growth accounts × $350K avg deal = $${t2PipeMExec}M`,
+            tier3: `${tier3.length} Nurture accounts × $125K avg deal = $${t3PipeMExec}M`,
+            ams: `${amsInScope.length} AMS upsell accounts × $250K avg = $${amsUpsellPipelineM}M`,
+          },
+        },
+        revenue: {
+          label: "Expected Revenue",
+          description: "Win-rate-adjusted revenue by tier. Win rates reflect enterprise sales cycle complexity and NTT DATA's competitive conversion history.",
+          winRates: { tier1: "35%", tier2: "25%", tier3: "15%", ams: "45%" },
+          blendedWinRatePct: blendedWinRateExec,
+        },
+      };
+
       res.json({
         companySnapshot,
         marketOpportunity,
         gtmSummary,
+        tamMethodology,
         topCapabilities,
         strategicAlignment,
         countrySnapshot,

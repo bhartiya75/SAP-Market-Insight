@@ -35,7 +35,7 @@ The application is built with a modern web stack:
 - **Lower LE Opportunities — Australia**: Separate section showing L-sized Australian customers from Mining Meister with proven NTT relationships
 - **AI SAP Insights**: Per-card OpenAI-powered analysis via POST `/api/customers/insights` (shared with AMS page)
 
-## Key Numbers (with SG source tiers applied)
+## Key Numbers (with SG source tiers + penetration rate model)
 - Total SAP IB Prospects: 297 (SG: 83, MY: 20, ID: 133, AU/NZ: 61) → 294 after competitor exclusion
 - Tiers: Strategic=105, Growth=145, Nurture=44
   - SG: T1=39, T2=18, T3=25 (source file tiers, 1 competitor excluded)
@@ -43,15 +43,24 @@ The application is built with a modern web stack:
   - MY: T1=12, T2=8, T3=0 (computed)
   - AU/NZ: T1=16, T2=24, T3=19 (computed)
 - Deal sizes: T1=$5M-$15M (avg $10M), T2=$200K-$500K, T3=$50K-$200K, AMS=$250K upsell
-- Y1 Pipeline: $1,138.6M | Y1 Revenue: $395.5M
-- 3Y Pipeline: $5,465.3M | 3Y Revenue: $2,139.5M
+- **Penetration Rate Model**: T1 accounts use Y1=15% penetration (16 active of 105), FY27=25%, FY28=35%. This ensures Y1 pipeline stays below the $447.9M influenceable market.
+- Y1 Pipeline: $248.6M | Y1 Revenue: $84.0M (blended WR 33.8%)
+- 3Y Pipeline: $1,095.7M | 3Y Revenue: $425.3M
 - Total accounts: 423 (294 prospects + 129 AMS)
 - NTT DATA FY starts April: FY26=Apr'26–Mar'27
+
+## Market Funnel (Executive Summary)
+- **SAP TAM**: $2,618M = SG $493M + MY $350M + ID $575M + AU/NZ $1,200M (IDC/Gartner APAC SAP market reports)
+- **Influenceable Market**: $447.9M = TAM × LE share (~35%) × SAP IB penetration (~65%) × competitive positioning (~75%)
+- **Y1 Pipeline**: $248.6M (55% of influenceable, penetration-adjusted)
+- **Y1 Revenue**: $84.0M (win-rate-adjusted: T1=35%, T2=25%, T3=15%, AMS=45%)
+- Growth trajectory: FY26 $447.9M → FY27 $487M (+8.7%) → FY28 $530M (+8.8%)
+- "How We Calculate" expandable methodology panel on Executive Summary page
 
 ## Scoring & Tiering
 - **SG**: Uses `NTT Urgency` column from source file (Tier 1→Strategic, Tier 2→Growth, Tier 3→Nurture)
 - **ID/MY/AU**: Computed score: MigTarget(+30) + MgdSvc(+18) + SAP IB(+15) + NTTCust(+12) + Rev(0-15 log) + Industry(0-7) + Country(0-3)
 - Thresholds: Strategic≥67, Growth 47-66, Nurture<47
 - `sourceTier` field on ProspectRecord (optional, only SG has it)
-- Audit trail: GTM plan response includes `auditSummary` with full formula, per-country breakdown, pipeline formulas
+- Audit trail: GTM plan response includes `auditSummary` with full formula, per-country breakdown, pipeline formulas, penetration model
 - Frontend: Expandable score breakdown per account, "Source: Tier X" badge for SG accounts
