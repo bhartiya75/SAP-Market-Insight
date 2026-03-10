@@ -9,7 +9,7 @@ import {
 import {
   Building2, Users, Target, TrendingUp, Globe, BarChart3, ArrowRight,
   DollarSign, Award, Briefcase, Shield, Layers, Zap, ChevronRight, MapPin,
-  Info, ChevronDown, ChevronUp,
+  Info, ChevronDown, ChevronUp, CheckCircle2,
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
@@ -219,6 +219,7 @@ function MarketFunnel({ marketOpportunity, gtmSummary, tamMethodology }: any) {
 
 export default function Dashboard() {
   const { data, isLoading } = useQuery<any>({ queryKey: ["/api/executive-summary"] });
+  const [showActions, setShowActions] = useState(false);
 
   if (isLoading) {
     return (
@@ -314,6 +315,11 @@ export default function Dashboard() {
             ];
             const Icon = icons[i % icons.length];
             const theme = tileThemes[i % tileThemes.length];
+            const wpBadge = cap.winProbability === "High"
+              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+              : cap.winProbability === "Medium"
+                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300";
             return (
               <Card key={cap.service} className={`border ${theme.border}`} data-testid={`capability-tile-${i}`}>
                 <CardContent className="p-4">
@@ -323,30 +329,69 @@ export default function Dashboard() {
                   </div>
                   <div className="flex items-end justify-between">
                     <div>
-                      <p className="text-[10px] text-muted-foreground">Strength</p>
+                      <p className="text-[10px] text-muted-foreground">CSI</p>
                       <p className={`text-lg font-bold ${theme.text}`}>{cap.score}%</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] text-muted-foreground">Demand</p>
-                      <p className="text-sm font-medium">{cap.marketDemand}</p>
+                      <p className="text-[10px] text-muted-foreground">Win Prob.</p>
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${wpBadge}`} data-testid={`badge-win-prob-${i}`}>
+                        {cap.winProbability} ({cap.winProbabilityPct}%)
+                      </span>
                     </div>
                   </div>
                   <div className="mt-2 w-full bg-muted rounded-full h-1.5">
                     <div className={`h-1.5 rounded-full ${theme.bar}`} style={{ width: `${cap.score}%` }} />
+                  </div>
+                  <div className="flex justify-between mt-1.5 text-[10px] text-muted-foreground">
+                    <span>{cap.marketDemand} prospects</span>
+                    <span>Skill {cap.skillProfileScore}/100</span>
                   </div>
                 </CardContent>
               </Card>
             );
           })}
         </div>
-        <div className="flex items-center gap-4 mt-2 text-[10px] text-muted-foreground px-1">
-          <span>{companySnapshot.sapPartnerStatus}</span>
-          <span>·</span>
-          <span>RISE with SAP Validated (1 of 8 globally)</span>
-          <span>·</span>
-          <span>{companySnapshot.consultants} SAP consultants</span>
-          <span>·</span>
-          <span>{companySnapshot.datacenters} data centers</span>
+        <p className="text-[10px] text-muted-foreground mt-2 px-1">
+          CSI = Market demand (30%) + Customer base (25%) + AMS presence (20%) + Skill profile (25%) · 14,400+ SAP consultants · Offshore delivery: India, Philippines, Vietnam
+        </p>
+        <div className="mt-3">
+          <button
+            onClick={() => setShowActions(!showActions)}
+            className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            data-testid="btn-toggle-actions"
+          >
+            {showActions ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            How to Win — 3 Actions per Capability
+          </button>
+          {showActions && (
+            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(topCapabilities || []).map((cap: any, i: number) => (
+                <Card key={cap.service} className="border" data-testid={`actions-card-${i}`}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-xs font-semibold">{cap.service}</p>
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                        cap.winProbability === "High" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                          : cap.winProbability === "Medium" ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                            : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
+                      }`}>{cap.winProbability}</span>
+                    </div>
+                    {cap.skillProfileNote && (
+                      <p className="text-[10px] text-muted-foreground mb-2 italic">{cap.skillProfileNote}</p>
+                    )}
+                    <ol className="space-y-1.5">
+                      {(cap.actions || []).map((action: string, j: number) => (
+                        <li key={j} className="flex gap-2 text-xs text-muted-foreground">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
+                          <span>{action}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -617,15 +662,24 @@ export default function Dashboard() {
           Top Service Capabilities (CSI Score)
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="top-capabilities">
-          {topCapabilities.map((cap: any, i: number) => (
+          {topCapabilities.map((cap: any, i: number) => {
+            const wpColor = cap.winProbability === "High"
+              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+              : cap.winProbability === "Medium"
+                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300";
+            return (
             <Card key={cap.service} data-testid={`cap-${i}`}>
               <CardContent className="p-4 text-center">
                 <p className="text-xs text-muted-foreground mb-2 min-h-[2rem] flex items-center justify-center">{cap.service}</p>
                 <p className="text-2xl font-bold text-primary">{cap.score}</p>
-                <p className="text-[10px] text-muted-foreground mt-1">{cap.marketDemand} prospects · {cap.existingBase} customers</p>
+                <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold mt-1 ${wpColor}`}>
+                  {cap.winProbability} ({cap.winProbabilityPct}%)
+                </span>
+                <p className="text-[10px] text-muted-foreground mt-1">{cap.marketDemand} prospects · Skill {cap.skillProfileScore}/100</p>
               </CardContent>
             </Card>
-          ))}
+          );})}
         </div>
       </div>
 

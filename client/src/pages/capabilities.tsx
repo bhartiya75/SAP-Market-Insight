@@ -93,6 +93,7 @@ export default function Capabilities() {
 
   const [expandedIndustry, setExpandedIndustry] = useState<string | null>(null);
   const [expandedCompetitor, setExpandedCompetitor] = useState<string | null>(null);
+  const [expandedCSI, setExpandedCSI] = useState<string | null>(null);
 
   if (loadingAnalysis) {
     return (
@@ -169,21 +170,38 @@ export default function Capabilities() {
           <h2 className="text-lg font-medium">Capability Strength Index (CSI)</h2>
         </div>
         <p className="text-sm text-muted-foreground mb-4">
-          Composite score per service area: market demand (40%) + existing customer base (30%) + AMS presence (30%), normalized to 0-100.
+          CSI = market demand (30%) + existing customer base (25%) + AMS presence (20%) + <strong>skill profile (25%)</strong>, normalized to 0-100.
+          Skill profile scores NTT DATA's 14,400+ SAP consultants with offshore delivery in India, Philippines, and Vietnam.
         </p>
         <Card data-testid="card-csi">
           <CardContent className="p-5">
             <div className="space-y-4">
-              {serviceAreaIndex.map((sa: any, i: number) => (
+              {serviceAreaIndex.map((sa: any, i: number) => {
+                const wpBadge = sa.winProbability === "High"
+                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                  : sa.winProbability === "Medium"
+                    ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                    : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300";
+                const isExpanded = expandedCSI === sa.service;
+                return (
                 <div key={i} data-testid={`csi-row-${i}`}>
-                  <div className="flex items-center justify-between mb-1">
+                  <div
+                    className="flex items-center justify-between mb-1 cursor-pointer hover:bg-muted/30 rounded px-1 -mx-1"
+                    onClick={() => setExpandedCSI(isExpanded ? null : sa.service)}
+                  >
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium w-64 truncate" data-testid={`text-service-${i}`}>{sa.service}</span>
+                      <span className="text-sm font-medium w-52 truncate" data-testid={`text-service-${i}`}>{sa.service}</span>
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${wpBadge}`} data-testid={`badge-win-${i}`}>
+                        {sa.winProbability} ({sa.winProbabilityPct}%)
+                      </span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <FormulaPopover formula={sa.formula}>
-                        <span className="text-lg font-bold" data-testid={`text-csi-score-${i}`}>{sa.score}</span>
-                      </FormulaPopover>
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <FormulaPopover formula={sa.formula}>
+                          <span className="text-lg font-bold" data-testid={`text-csi-score-${i}`}>{sa.score}</span>
+                        </FormulaPopover>
+                      </div>
+                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />}
                     </div>
                   </div>
                   <ScoreBar score={sa.score} color={scoreColor(sa.score)} />
@@ -191,9 +209,35 @@ export default function Capabilities() {
                     <span>Demand: {sa.breakdown.demandComponent}</span>
                     <span>Base: {sa.breakdown.baseComponent}</span>
                     <span>AMS: {sa.breakdown.amsComponent}</span>
+                    <span>Skill: {sa.breakdown.skillComponent}</span>
                   </div>
+                  {isExpanded && (
+                    <div className="mt-2 ml-1 p-3 rounded-md bg-muted/40 border border-muted space-y-2">
+                      {sa.explanation && (
+                        <p className="text-xs text-muted-foreground">{sa.explanation}</p>
+                      )}
+                      {sa.skillProfileNote && (
+                        <p className="text-xs text-muted-foreground italic">
+                          <strong>Skill Profile ({sa.skillProfileScore}/100):</strong> {sa.skillProfileNote}
+                        </p>
+                      )}
+                      {sa.actions && sa.actions.length > 0 && (
+                        <div>
+                          <p className="text-xs font-semibold mb-1">3 Actions to Win:</p>
+                          <ol className="space-y-1">
+                            {sa.actions.map((action: string, j: number) => (
+                              <li key={j} className="flex gap-2 text-xs text-muted-foreground">
+                                <span className="text-primary font-bold flex-shrink-0">{j + 1}.</span>
+                                <span>{action}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              ))}
+              );})}
             </div>
           </CardContent>
         </Card>

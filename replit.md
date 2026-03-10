@@ -57,6 +57,14 @@ The application is built with a modern web stack:
 - Growth trajectory: FY26 $447.9M → FY27 $487M (+8.7%) → FY28 $530M (+8.8%)
 - "How We Calculate" expandable methodology panel on Executive Summary page
 
+## Capability Strength Index (CSI)
+- **Formula**: CSI = Market Demand (30%) + Customer Base (25%) + AMS Presence (20%) + **Skill Profile (25%)**
+- **Skill Profile** scores NTT DATA's resource readiness per service: global SAP consultant pool (14,400+), offshore delivery centers (India, Philippines, Vietnam), service-specific certifications
+- Skill Profile scores: S/4HANA=85, AMS=90, RISE/Cloud=75, DSC=65, D&A=60, SF/HCM=55, MS Fabric=55, BTP=50, CX=45, Sustainability=35
+- **Win Probability**: High (CSI ≥ 50, 60-80%), Medium (CSI ≥ 30, 35-55%), Low (CSI < 30, 15-35%)
+- **3 Actions to Win**: Service-specific recommended actions per capability tile
+- Both `/api/executive-summary` (top 5) and `/api/capabilities/analysis` (all 10) share identical CSI logic with skill profiles
+
 ## Scoring & Tiering
 - **SG**: Uses `NTT Urgency` column from source file (Tier 1→Strategic, Tier 2→Growth, Tier 3→Nurture)
 - **ID/MY/AU**: Computed score: MigTarget(+30) + MgdSvc(+18) + SAP IB(+15) + NTTCust(+12) + Rev(0-15 log) + Industry(0-7) + Country(0-3)

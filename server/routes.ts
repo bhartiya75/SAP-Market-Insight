@@ -254,6 +254,72 @@ Return JSON with these fields:
         "Microsoft Fabric & Data Platform": ["BFSI", "Tech/Telco/Media", "Discrete Manufacturing", "Energy & Utilities", "CPG", "Retail/Wholesale", "Retail / Wholesale"],
       };
 
+      const skillProfiles: Record<string, { score: number; note: string }> = {
+        "S/4HANA Transformation": { score: 85, note: "Deep migration expertise, 14,400+ SAP consultants, large certified S/4HANA pool, offshore scale in India/PH/VN" },
+        "Application Management Services": { score: 90, note: "Core AMS strength, dedicated India/PH/VN delivery centers, 10,000+ managed customers globally" },
+        "RISE with SAP / Cloud": { score: 75, note: "1 of 8 RISE with SAP validated partners globally, growing cloud migration team, hyperscaler partnerships" },
+        "Data & Analytics": { score: 60, note: "Growing analytics practice, BW/4HANA and SAC expertise, India-based analytics CoE" },
+        "SAP BTP & Integration": { score: 50, note: "Emerging BTP developer pool, integration specialists, building Clean Core capability" },
+        "SuccessFactors / HCM": { score: 55, note: "Established HCM practice, SF certified consultants, regional HR transformation experience" },
+        "Customer Experience / CX": { score: 45, note: "Smaller CX team, SAP CX implementations, growing commerce capability" },
+        "Digital Supply Chain": { score: 65, note: "IBP/Ariba specialists, supply chain CoE, manufacturing industry depth" },
+        "Sustainability Solutions": { score: 35, note: "Nascent sustainability practice, SAP SCP awareness, ESG reporting emerging" },
+        "Microsoft Fabric & Data Platform": { score: 55, note: "Growing Microsoft practice, Fabric/Power Platform skills, dual-vendor (SAP+MS) positioning" },
+      };
+
+      const serviceActions: Record<string, string[]> = {
+        "S/4HANA Transformation": [
+          "Leverage ECC 2027 deadline urgency — run migration assessment workshops in all 4 countries with quick-start packages",
+          "Showcase RISE validation (1 of 8 globally) and offshore delivery cost advantage vs. Big 4 competitors",
+          "Build industry-specific S/4HANA accelerators for Mining, Energy, and BFSI verticals using India CoE",
+        ],
+        "Application Management Services": [
+          "Convert existing AMS base to transformation deals — activate 'AMS-to-Transform' play for 129 AMS accounts",
+          "Promote India/PH/VN offshore model as 30-40% cost advantage over competitors' onshore-heavy delivery",
+          "Launch proactive AMS innovation program — embed AI-driven monitoring and predictive maintenance into contracts",
+        ],
+        "RISE with SAP / Cloud": [
+          "Position as the go-to RISE partner — activate SAP co-sell motions leveraging validated partner status",
+          "Build cloud migration factory in India with standardized tooling to reduce project timelines by 30%",
+          "Target the 124 AMS accounts not yet on cloud — offer RISE migration bundles with guaranteed SLAs",
+        ],
+        "Data & Analytics": [
+          "Invest in SAP Analytics Cloud and BW/4HANA certified resources — recruit 20+ analytics specialists in India",
+          "Build AI/ML overlay capability on SAP data — GenAI-powered insights as a differentiator vs. competitors",
+          "Create industry-specific analytics dashboards for Mining, BFSI, and Energy using real customer reference cases",
+        ],
+        "SAP BTP & Integration": [
+          "Accelerate BTP developer certification program — target 50+ certified developers across India/PH by FY27",
+          "Build Clean Core extension library — pre-built BTP apps for common industry scenarios",
+          "Partner with SAP on BTP co-innovation — joint go-to-market for integration and extension use cases",
+        ],
+        "SuccessFactors / HCM": [
+          "Grow SF certified consultant pool via India training program — target 30+ new certifications",
+          "Bundle SuccessFactors with S/4HANA transformation deals for cross-sell revenue",
+          "Build regional HR compliance templates for SG, MY, ID, AU labor regulations",
+        ],
+        "Customer Experience / CX": [
+          "Recruit CX specialists and SAP Commerce Cloud certified consultants",
+          "Develop CX demo environments showcasing omnichannel retail and CPG scenarios",
+          "Partner with SAP CX team for joint demand generation in Retail/Wholesale vertical",
+        ],
+        "Digital Supply Chain": [
+          "Leverage manufacturing industry depth — build IBP implementation accelerators",
+          "Recruit Ariba procurement specialists for BFSI and Public Sector verticals",
+          "Create supply chain resilience assessment offering for post-COVID enterprise buyers",
+        ],
+        "Sustainability Solutions": [
+          "Train existing consultants on SAP Sustainability Control Tower and ESG reporting",
+          "Partner with SAP sustainability team for joint go-to-market in Mining and Energy sectors",
+          "Build ESG compliance reporting templates for APAC regulatory requirements",
+        ],
+        "Microsoft Fabric & Data Platform": [
+          "Position dual-vendor (SAP+Microsoft) capability as unique differentiator vs SAP-only or MS-only competitors",
+          "Build Fabric data integration accelerators connecting SAP and Microsoft ecosystems",
+          "Invest in Power Platform/Copilot skills to complement SAP BTP offerings",
+        ],
+      };
+
       const serviceAreaIndex = Object.entries(industryMap).map(([service, relevantIndustries]) => {
         const marketDemand = prospects.filter(p => {
           const ind = p.broaderIndustry || p.industry;
@@ -281,29 +347,46 @@ Return JSON with these fields:
         const serviceWeight = amsServiceWeights[service] || 0.3;
         const amsPresence = Math.round(amsInScope.length * serviceWeight);
 
-        const maxDemand = prospects.length;
+        const maxDemand = Math.max(prospects.length, 1);
         const maxBase = Math.max(customers.length, 1);
         const maxAMS = Math.max(ams.length, 1);
 
         const normDemand = (marketDemand / maxDemand) * 100;
         const normBase = (existingBase / maxBase) * 100;
         const normAMS = (amsPresence / maxAMS) * 100;
+        const sp = skillProfiles[service] || { score: 40, note: "General SAP consulting capability" };
+        const normSkill = sp.score;
 
-        const score = Math.round((normDemand * 0.4) + (normBase * 0.3) + (normAMS * 0.3));
+        const score = Math.round((normDemand * 0.30) + (normBase * 0.25) + (normAMS * 0.20) + (normSkill * 0.25));
         const cappedScore = Math.min(score, 100);
+
+        const winProb = cappedScore >= 50 ? "High" : cappedScore >= 30 ? "Medium" : "Low";
+        const winProbPct = cappedScore >= 50 ? Math.min(60 + Math.round((cappedScore - 50) * 0.3), 80) : cappedScore >= 30 ? Math.min(35 + Math.round((cappedScore - 30) * 0.5), 55) : Math.max(15, Math.round(cappedScore * 0.7));
+        const actions = serviceActions[service] || [
+          "Build certified resource pool for this service area",
+          "Develop reference cases and industry-specific accelerators",
+          "Activate SAP co-sell and partner ecosystem motions",
+        ];
 
         return {
           service,
           marketDemand,
           existingBase,
           amsPresence,
+          skillProfileScore: sp.score,
+          skillProfileNote: sp.note,
           score: cappedScore,
-          formula: `CSI = (marketDemand[${marketDemand}]/${maxDemand} × 0.4) + (existingBase[${existingBase}]/${maxBase} × 0.3) + (amsPresence[${amsPresence}]/${maxAMS} × 0.3) = ${cappedScore}/100`,
+          formula: `CSI = (demand[${marketDemand}]/${maxDemand} × 0.30) + (base[${existingBase}]/${maxBase} × 0.25) + (ams[${amsPresence}]/${maxAMS} × 0.20) + (skill[${sp.score}] × 0.25) = ${cappedScore}/100`,
           breakdown: {
-            demandComponent: Math.round(normDemand * 0.4),
-            baseComponent: Math.round(normBase * 0.3),
-            amsComponent: Math.round(normAMS * 0.3),
+            demandComponent: Math.round(normDemand * 0.30),
+            baseComponent: Math.round(normBase * 0.25),
+            amsComponent: Math.round(normAMS * 0.20),
+            skillComponent: Math.round(normSkill * 0.25),
           },
+          winProbability: winProb,
+          winProbabilityPct: winProbPct,
+          explanation: `NTT DATA scores ${cappedScore}% CSI for ${service} — combining ${marketDemand} addressable prospects (demand), ${existingBase} existing customers (reference-ability), AMS presence, and a skill profile of ${sp.score}/100 from 14,400+ global SAP consultants with offshore delivery in India, Philippines, and Vietnam.`,
+          actions,
         };
       }).sort((a, b) => b.score - a.score);
 
@@ -2016,6 +2099,42 @@ Return JSON with these fields:
       const amsCountriesInScope = ["Singapore", "Malaysia", "Indonesia", "Australia"];
       const amsMatchedInScope = ams.filter(a => a.category === "Matched" && amsCountriesInScope.includes(a.country));
 
+      const skillProfilesExec: Record<string, { score: number; note: string }> = {
+        "S/4HANA Transformation": { score: 85, note: "Deep migration expertise, large certified S/4HANA pool, offshore scale in India/PH/VN" },
+        "Application Management Services": { score: 90, note: "Core AMS strength, dedicated India/PH/VN delivery centers" },
+        "RISE with SAP / Cloud": { score: 75, note: "1 of 8 RISE validated globally, growing cloud team" },
+        "Data & Analytics": { score: 60, note: "Growing analytics practice, India-based analytics CoE" },
+        "SAP BTP & Integration": { score: 50, note: "Emerging BTP developer pool, building Clean Core capability" },
+      };
+
+      const serviceActionsExec: Record<string, string[]> = {
+        "S/4HANA Transformation": [
+          "Leverage ECC 2027 deadline — run migration assessment workshops with quick-start packages",
+          "Showcase RISE validation and offshore cost advantage vs. Big 4 competitors",
+          "Build industry-specific S/4HANA accelerators for Mining, Energy, BFSI using India CoE",
+        ],
+        "Application Management Services": [
+          "Convert AMS base to transformation deals — 'AMS-to-Transform' play for 129 accounts",
+          "Promote offshore model as 30-40% cost advantage over competitors' onshore delivery",
+          "Embed AI-driven monitoring and predictive maintenance into AMS contracts",
+        ],
+        "RISE with SAP / Cloud": [
+          "Activate SAP co-sell motions leveraging RISE validated partner status",
+          "Build cloud migration factory in India with standardized tooling",
+          "Target 124 AMS accounts not on cloud — offer RISE migration bundles",
+        ],
+        "Data & Analytics": [
+          "Recruit 20+ SAP Analytics Cloud specialists in India CoE",
+          "Build GenAI-powered insights overlay on SAP data as differentiator",
+          "Create industry-specific analytics dashboards with reference cases",
+        ],
+        "SAP BTP & Integration": [
+          "Accelerate BTP developer certification — target 50+ certified by FY27",
+          "Build Clean Core extension library with pre-built BTP apps",
+          "Partner with SAP on BTP co-innovation for joint go-to-market",
+        ],
+      };
+
       const topCapabilities = Object.entries(industryMapExec).map(([service, relIndustries]) => {
         const marketDemand = prospects.filter(p => relIndustries.includes(p.broaderIndustry || p.industry)).length;
         const existingBase = customers.filter(c => relIndustries.some(ri => c.industryGroup.toLowerCase().includes(ri.toLowerCase().split(" ")[0]))).length;
@@ -2024,8 +2143,21 @@ Return JSON with these fields:
         const normD = (marketDemand / Math.max(prospects.length, 1)) * 100;
         const normB = (existingBase / Math.max(customers.length, 1)) * 100;
         const normA = (amsPresence / Math.max(ams.length, 1)) * 100;
-        const score = Math.min(Math.round((normD * 0.4) + (normB * 0.3) + (normA * 0.3)), 100);
-        return { service, score, marketDemand, existingBase };
+        const sp = skillProfilesExec[service] || { score: 40, note: "General SAP consulting capability" };
+        const normSkill = sp.score;
+        const score = Math.min(Math.round((normD * 0.30) + (normB * 0.25) + (normA * 0.20) + (normSkill * 0.25)), 100);
+        const winProb = score >= 50 ? "High" : score >= 30 ? "Medium" : "Low";
+        const winProbPct = score >= 50 ? Math.min(60 + Math.round((score - 50) * 0.3), 80) : score >= 30 ? Math.min(35 + Math.round((score - 30) * 0.5), 55) : Math.max(15, Math.round(score * 0.7));
+        const actions = serviceActionsExec[service] || [
+          "Build certified resource pool", "Develop reference cases", "Activate SAP co-sell motions",
+        ];
+        return {
+          service, score, marketDemand, existingBase,
+          skillProfileScore: sp.score, skillProfileNote: sp.note,
+          winProbability: winProb, winProbabilityPct: winProbPct,
+          explanation: `NTT DATA scores ${score}% for ${service} — ${marketDemand} addressable prospects, ${existingBase} existing customers, skill profile ${sp.score}/100.`,
+          actions,
+        };
       }).sort((a, b) => b.score - a.score).slice(0, 5);
 
       const demandAreaDefs = [
