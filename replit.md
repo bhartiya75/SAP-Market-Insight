@@ -65,6 +65,13 @@ The application is built with a modern web stack:
 - **3 Actions to Win**: Service-specific recommended actions per capability tile
 - Both `/api/executive-summary` (top 5) and `/api/capabilities/analysis` (all 10) share identical CSI logic with skill profiles
 
+## Drill-Down Navigation (Executive Summary)
+- Every major section on the Executive Summary dashboard is wrapped in `DrillDownSection` — clicking navigates to the relevant detail page
+- **Mapping**: Capability Summary → `/capabilities`, Market Funnel → `/market-analysis`, Country Landscape → `/market-analysis`, Capability vs Demand → `/capabilities`, 3-Year Revenue → `/gtm-plan`, GTM Investment → `/gtm-plan`, Account Targeting → `/gtm-plan`, Top Capabilities → `/capabilities`
+- Hover shows a label+icon badge (top-right) and a ring highlight around the section
+- Internal toggles ("How to Win", "How We Calculate") use `data-stop-nav` attribute to prevent click propagation to the navigation handler
+- Bottom navigation CTA cards removed (redundant with drill-down)
+
 ## Scoring & Tiering
 - **SG**: Uses `NTT Urgency` column from source file (Tier 1→Strategic, Tier 2→Growth, Tier 3→Nurture)
 - **ID/MY/AU**: Computed score: MigTarget(+30) + MgdSvc(+18) + SAP IB(+15) + NTTCust(+12) + Rev(0-15 log) + Industry(0-7) + Country(0-3)

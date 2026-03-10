@@ -9,10 +9,32 @@ import {
 import {
   Building2, Users, Target, TrendingUp, Globe, BarChart3, ArrowRight,
   DollarSign, Award, Briefcase, Shield, Layers, Zap, ChevronRight, MapPin,
-  Info, ChevronDown, ChevronUp, CheckCircle2,
+  Info, ChevronDown, ChevronUp, CheckCircle2, ExternalLink,
 } from "lucide-react";
 import { useState } from "react";
-import { Link } from "wouter";
+import { useLocation } from "wouter";
+
+function DrillDownSection({ href, label, testId, children, className = "" }: { href: string; label: string; testId?: string; children: React.ReactNode; className?: string }) {
+  const [, setLocation] = useLocation();
+  return (
+    <div
+      className={`group relative cursor-pointer ${className}`}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('[data-stop-nav]')) return;
+        setLocation(href);
+      }}
+      data-testid={testId || `drilldown-${href.replace("/", "")}`}
+    >
+      <div className="absolute top-0 right-0 z-10 flex items-center gap-1 px-2 py-1 rounded-bl-lg rounded-tr-md bg-primary/5 dark:bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity">
+        <span className="text-[10px] text-primary font-medium">{label}</span>
+        <ExternalLink className="w-3 h-3 text-primary" />
+      </div>
+      <div className="rounded-lg ring-0 ring-primary/0 group-hover:ring-2 group-hover:ring-primary/20 transition-all duration-200">
+        {children}
+      </div>
+    </div>
+  );
+}
 
 const COLORS = ["hsl(211, 100%, 45%)", "hsl(150, 60%, 40%)", "hsl(280, 55%, 45%)", "hsl(30, 85%, 50%)", "hsl(195, 85%, 38%)", "hsl(350, 65%, 50%)"];
 
@@ -108,7 +130,7 @@ function MarketFunnel({ marketOpportunity, gtmSummary, tamMethodology }: any) {
       </div>
 
       {tamMethodology && (
-        <div className="mt-3">
+        <div className="mt-3" data-stop-nav>
           <button
             onClick={() => setShowMethodology(!showMethodology)}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded hover:bg-muted/50"
@@ -298,6 +320,7 @@ export default function Dashboard() {
         </div>
       </div>
 
+      <DrillDownSection href="/capabilities" label="Capabilities Deep Dive" testId="drilldown-capability-summary">
       <div>
         <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
           <Layers className="w-5 h-5 text-primary" />
@@ -354,7 +377,7 @@ export default function Dashboard() {
         <p className="text-[10px] text-muted-foreground mt-2 px-1">
           CSI = Market demand (30%) + Customer base (25%) + AMS presence (20%) + Skill profile (25%) · 14,400+ SAP consultants · Offshore delivery: India, Philippines, Vietnam
         </p>
-        <div className="mt-3">
+        <div className="mt-3" data-stop-nav>
           <button
             onClick={() => setShowActions(!showActions)}
             className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
@@ -394,9 +417,13 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+      </DrillDownSection>
 
+      <DrillDownSection href="/market-analysis" label="Market Analysis" testId="drilldown-market-funnel">
       <MarketFunnel marketOpportunity={marketOpportunity} gtmSummary={gtmSummary} tamMethodology={tamMethodology} />
+      </DrillDownSection>
 
+      <DrillDownSection href="/market-analysis" label="Country Deep Dive" testId="drilldown-country-landscape">
       <div>
         <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
           <Globe className="w-5 h-5 text-primary" />
@@ -446,8 +473,10 @@ export default function Dashboard() {
           ))}
         </div>
       </div>
+      </DrillDownSection>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <DrillDownSection href="/capabilities" label="Capabilities" testId="drilldown-capability-demand">
         <div>
           <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
             <Layers className="w-5 h-5 text-primary" />
@@ -493,7 +522,8 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
-
+        </DrillDownSection>
+        <DrillDownSection href="/gtm-plan" label="GTM Plan" testId="drilldown-revenue-trajectory">
         <div>
           <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-primary" />
@@ -531,9 +561,11 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+        </DrillDownSection>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <DrillDownSection href="/gtm-plan" label="GTM Plan" testId="drilldown-investment-case">
         <div>
           <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-primary" />
@@ -571,7 +603,9 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+        </DrillDownSection>
 
+        <DrillDownSection href="/gtm-plan" label="GTM Plan" testId="drilldown-account-targeting">
         <div>
           <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
             <Target className="w-5 h-5 text-primary" />
@@ -635,6 +669,7 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+        </DrillDownSection>
       </div>
 
       <div>
@@ -656,77 +691,35 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <div>
-        <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
-          <Zap className="w-5 h-5 text-primary" />
-          Top Service Capabilities (CSI Score)
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="top-capabilities">
-          {topCapabilities.map((cap: any, i: number) => {
-            const wpColor = cap.winProbability === "High"
-              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-              : cap.winProbability === "Medium"
-                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-                : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300";
-            return (
-            <Card key={cap.service} data-testid={`cap-${i}`}>
-              <CardContent className="p-4 text-center">
-                <p className="text-xs text-muted-foreground mb-2 min-h-[2rem] flex items-center justify-center">{cap.service}</p>
-                <p className="text-2xl font-bold text-primary">{cap.score}</p>
-                <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold mt-1 ${wpColor}`}>
-                  {cap.winProbability} ({cap.winProbabilityPct}%)
-                </span>
-                <p className="text-[10px] text-muted-foreground mt-1">{cap.marketDemand} prospects · Skill {cap.skillProfileScore}/100</p>
-              </CardContent>
-            </Card>
-          );})}
+      <DrillDownSection href="/capabilities" label="Capabilities" testId="drilldown-top-capabilities">
+        <div>
+          <h2 className="text-lg font-medium mb-3 flex items-center gap-2">
+            <Zap className="w-5 h-5 text-primary" />
+            Top Service Capabilities (CSI Score)
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="top-capabilities">
+            {topCapabilities.map((cap: any, i: number) => {
+              const wpColor = cap.winProbability === "High"
+                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                : cap.winProbability === "Medium"
+                  ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                  : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300";
+              return (
+                <Card key={cap.service} data-testid={`cap-${i}`}>
+                  <CardContent className="p-4 text-center">
+                    <p className="text-xs text-muted-foreground mb-2 min-h-[2rem] flex items-center justify-center">{cap.service}</p>
+                    <p className="text-2xl font-bold text-primary">{cap.score}</p>
+                    <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold mt-1 ${wpColor}`}>
+                      {cap.winProbability} ({cap.winProbabilityPct}%)
+                    </span>
+                    <p className="text-[10px] text-muted-foreground mt-1">{cap.marketDemand} prospects · Skill {cap.skillProfileScore}/100</p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-testid="nav-ctas">
-        <Link href="/capabilities">
-          <Card className="cursor-pointer hover:border-primary/50 transition-colors group" data-testid="link-capabilities">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between mb-2">
-                <Shield className="w-5 h-5 text-primary" />
-                <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-              </div>
-              <h3 className="text-sm font-semibold mb-1">Capabilities Deep Dive</h3>
-              <p className="text-xs text-muted-foreground">
-                CSI, ISI, GSI scoring · Competitive matrix · AI platform maturity · Service portfolio analysis
-              </p>
-            </CardContent>
-          </Card>
-        </Link>
-        <Link href="/market-analysis">
-          <Card className="cursor-pointer hover:border-primary/50 transition-colors group" data-testid="link-market">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between mb-2">
-                <Globe className="w-5 h-5 text-primary" />
-                <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-              </div>
-              <h3 className="text-sm font-semibold mb-1">SAP Market Analysis</h3>
-              <p className="text-xs text-muted-foreground">
-                $2.6B market sizing · Demand areas · Country deep dives · Strategic focus areas · Service revenue potential
-              </p>
-            </CardContent>
-          </Card>
-        </Link>
-        <Link href="/gtm-plan">
-          <Card className="cursor-pointer hover:border-primary/50 transition-colors group" data-testid="link-gtm">
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between mb-2">
-                <TrendingUp className="w-5 h-5 text-primary" />
-                <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-              </div>
-              <h3 className="text-sm font-semibold mb-1">Go-to-Market Plan</h3>
-              <p className="text-xs text-muted-foreground">
-                3-tier targeting · AMS upsell · 12-quarter waterfall · Country plays · Sales effort model · ROI
-              </p>
-            </CardContent>
-          </Card>
-        </Link>
-      </div>
+      </DrillDownSection>
 
       <p className="text-[10px] text-muted-foreground text-center">
         Source: {data.metadata.dataSource} · Generated {new Date(data.metadata.generatedAt).toLocaleDateString()}
