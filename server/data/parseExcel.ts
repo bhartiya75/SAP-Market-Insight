@@ -18,6 +18,7 @@ export interface ProspectRecord {
   revenue: number;
   revenueSegment: string;
   segment: string;
+  sourceTier?: string;
 }
 
 export interface CustomerRecord {
@@ -99,6 +100,7 @@ export function parseAllProspects(): ProspectRecord[] {
       const sgData = xlsxUtils.sheet_to_json(sgSheet) as any[];
       sgData.forEach((row: any) => {
         if (row["Account Name"]) {
+          const nttUrgency = (row["NTT Urgency"] || "").toString().trim();
           prospects.push({
             accountName: row["Account Name"] || "",
             country: "Singapore",
@@ -113,6 +115,7 @@ export function parseAllProspects(): ProspectRecord[] {
             revenue: row["Company Turnover [USD]"] || 0,
             revenueSegment: "Large Enterprise",
             segment: "Large Enterprise",
+            sourceTier: nttUrgency || undefined,
           });
         }
       });

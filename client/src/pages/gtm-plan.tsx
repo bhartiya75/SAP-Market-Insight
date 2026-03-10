@@ -54,6 +54,58 @@ function formatRevenue(value: number): string {
   return `$${value.toLocaleString()}`;
 }
 
+function AccountRow({ acc, index, tierId }: { acc: any; index: number; tierId: number }) {
+  const [showBreakdown, setShowBreakdown] = useState(false);
+  const sb = acc.scoreBreakdown;
+  return (
+    <div className="text-xs py-1.5 border-b border-dashed last:border-0" data-testid={`row-account-${tierId}-${index}`}>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="font-medium truncate max-w-[140px]">{acc.name}</span>
+          <span className="text-muted-foreground text-[10px] shrink-0">{acc.country}</span>
+          {acc.tierSource === "file" && (
+            <span className="text-[8px] px-1 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300 shrink-0" data-testid={`badge-source-file-${tierId}-${index}`}>
+              Source: {acc.sourceTier}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-[10px] text-muted-foreground">{acc.industry}</span>
+          {acc.revenue > 0 && <span className="text-[10px] text-emerald-600">{formatRevenue(acc.revenue)}</span>}
+          <button
+            onClick={() => setShowBreakdown(!showBreakdown)}
+            className="font-bold hover:text-primary cursor-pointer inline-flex items-center gap-0.5"
+            data-testid={`btn-score-${tierId}-${index}`}
+          >
+            {acc.score}
+            <Info className="w-2.5 h-2.5 text-muted-foreground" />
+          </button>
+        </div>
+      </div>
+      {showBreakdown && sb && (
+        <div className="mt-1.5 p-2 rounded bg-muted/50 text-[10px] space-y-0.5" data-testid={`breakdown-${tierId}-${index}`}>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+            {sb.migrationScore > 0 && <div className="flex justify-between"><span>Migration Target</span><span className="font-bold">+{sb.migrationScore}</span></div>}
+            {sb.managedSvcScore > 0 && <div className="flex justify-between"><span>Managed Services</span><span className="font-bold">+{sb.managedSvcScore}</span></div>}
+            {sb.sapIBScore > 0 && <div className="flex justify-between"><span>SAP Install Base</span><span className="font-bold">+{sb.sapIBScore}</span></div>}
+            {sb.nttCustomerScore > 0 && <div className="flex justify-between"><span>NTT Customer</span><span className="font-bold">+{sb.nttCustomerScore}</span></div>}
+            <div className="flex justify-between"><span>Revenue (log)</span><span className="font-bold">+{sb.revenueScore}</span></div>
+            <div className="flex justify-between"><span>Industry ({sb.industryMatched || "Other"})</span><span className="font-bold">+{sb.industryScore}</span></div>
+            <div className="flex justify-between"><span>Country</span><span className="font-bold">+{sb.countryScore}</span></div>
+          </div>
+          <div className="border-t pt-0.5 mt-0.5 flex justify-between font-bold">
+            <span>Total Computed Score</span>
+            <span>{sb.totalScore}</span>
+          </div>
+          {acc.tierSource === "file" && (
+            <div className="text-violet-600 dark:text-violet-400 mt-0.5">Tier assigned from source file ({acc.sourceTier}), not computed score</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const TIER_COLORS: Record<string, { bg: string; border: string; text: string; badge: string; bar: string }> = {
   Strategic: {
     bg: "bg-emerald-50 dark:bg-emerald-900/20",
@@ -248,20 +300,15 @@ export default function GTMPlan() {
                   {isExpanded && (
                     <div className="mt-3 pt-3 border-t space-y-3" data-testid={`detail-tier-${i}`}>
                       <div>
-                        <p className="text-xs font-medium mb-1">Top Accounts</p>
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="text-xs font-medium">Top Accounts</p>
+                          {tier.tierAssignmentMethod && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300">{tier.tierAssignmentMethod}</span>
+                          )}
+                        </div>
                         <div className="space-y-1">
                           {tier.topAccounts.map((acc: any, j: number) => (
-                            <div key={j} className="flex items-center justify-between text-xs py-1 border-b border-dashed last:border-0">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="font-medium truncate max-w-[140px]">{acc.name}</span>
-                                <span className="text-muted-foreground text-[10px] shrink-0">{acc.country}</span>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span className="text-[10px] text-muted-foreground">{acc.industry}</span>
-                                {acc.revenue > 0 && <span className="text-[10px] text-emerald-600">{formatRevenue(acc.revenue)}</span>}
-                                <span className="font-bold">{acc.score}</span>
-                              </div>
-                            </div>
+                            <AccountRow key={j} acc={acc} index={j} tierId={i} />
                           ))}
                         </div>
                       </div>
@@ -309,6 +356,65 @@ export default function GTMPlan() {
             </div>
           </CardContent>
         </Card>
+
+        {data?.auditSummary && (
+          <Card className="mt-4 border-slate-300 dark:border-slate-700" data-testid="card-audit-summary">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <ShieldCheck className="w-4 h-4 text-slate-600" />
+                <p className="text-sm font-medium">Tier Methodology & Audit Trail</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-[10px] font-medium text-muted-foreground mb-1.5 uppercase tracking-wider">Scoring Formula</p>
+                  <p className="text-[10px] text-muted-foreground mb-2">{data.auditSummary.scoringFormula.description}</p>
+                  <div className="space-y-0.5">
+                    {data.auditSummary.scoringFormula.components.map((c: any, i: number) => (
+                      <div key={i} className="flex items-center gap-2 text-[10px]">
+                        <span className="w-6 text-right font-bold text-primary">{typeof c.weight === 'number' ? `+${c.weight}` : c.weight}</span>
+                        <span className="font-medium">{c.name}</span>
+                        <span className="text-muted-foreground truncate">{c.condition}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] font-medium text-muted-foreground mb-1.5 uppercase tracking-wider">Tier Distribution by Country</p>
+                  <div className="space-y-2">
+                    {Object.entries(data.auditSummary.tierAssignment).map(([key, val]: [string, any]) => (
+                      <div key={key} className="text-[10px]">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <span className="font-medium capitalize">{key.replace('_', '/')}</span>
+                          {val.method.includes("Source file") && (
+                            <span className="px-1 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300 text-[8px]">Source File</span>
+                          )}
+                          {!val.method.includes("Source file") && (
+                            <span className="px-1 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 text-[8px]">Computed</span>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <span className="text-emerald-600">T1: {val.distribution.strategic}</span>
+                          <span className="text-blue-600">T2: {val.distribution.growth}</span>
+                          <span className="text-amber-600">T3: {val.distribution.nurture}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 pt-2 border-t">
+                    <p className="text-[10px] font-medium text-muted-foreground mb-1 uppercase tracking-wider">Pipeline Formulas</p>
+                    <div className="space-y-0.5 text-[9px] font-mono text-muted-foreground">
+                      <p>{data.auditSummary.pipelineFormulas.tier1}</p>
+                      <p>{data.auditSummary.pipelineFormulas.tier2}</p>
+                      <p>{data.auditSummary.pipelineFormulas.tier3}</p>
+                      <p>{data.auditSummary.pipelineFormulas.ams}</p>
+                      <p className="font-bold text-foreground">{data.auditSummary.pipelineFormulas.total}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {amsUpsell && (

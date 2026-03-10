@@ -15,7 +15,7 @@ The application is built with a modern web stack:
 - **Key Features**:
     - **Scoring Methodologies**: Implement various scoring algorithms including Opportunity Score, Capability Strength Index (CSI), Industry Strength Index (ISI), Geography Strength Index (GSI), Competitive Advantage Score, AI Readiness Score, and Strategic Focus Score to provide nuanced insights.
     - **Strategic Market Analysis**: Includes an SAP Customer Demand Radar, Country SAP Services Market Sizing with NTT Influenceable Revenue calculations, and Capability-to-Demand Mapping.
-    - **Go-To-Market (GTM) Plan**: Features account tiering with a refined 6-factor scoring model, AMS upsell opportunity identification, country-specific GTM plays, a sales effort model, and a customer outreach playbook.
+    - **Go-To-Market (GTM) Plan**: Features account tiering with a hybrid scoring model — Singapore uses NTT Urgency source tiers from the Excel file (Tier 1/2/3 → Strategic/Growth/Nurture), other countries use a 7-factor computed score formula. Full audit trail with per-account score breakdowns. AMS upsell opportunity identification, country-specific GTM plays, a sales effort model, and a customer outreach playbook.
     - **AI-Powered Insights**: Integrates OpenAI's `gpt-4o-mini` to generate SAP engagement insights for customers and AMS accounts, with in-memory caching to optimize API calls.
     - **Data Consistency**: Ensures all executive summaries and detailed reports use identical scoring, filtering, and calculation logic for pipeline, revenue, and ROI metrics.
 
@@ -35,9 +35,22 @@ The application is built with a modern web stack:
 - **Lower LE Opportunities — Australia**: Separate section showing L-sized Australian customers from Mining Meister with proven NTT relationships
 - **AI SAP Insights**: Per-card OpenAI-powered analysis via POST `/api/customers/insights` (shared with AMS page)
 
-## Key Numbers (with updated SG data)
-- Total SAP IB Prospects: 297 (SG: 83, MY: 20, ID: 133, AU/NZ: 61)
-- Y1 Pipeline: $196.7M | Y1 Revenue: $64.5M
-- 3Y Pipeline: $944.1M | 3Y Revenue: $365.8M
+## Key Numbers (with SG source tiers applied)
+- Total SAP IB Prospects: 297 (SG: 83, MY: 20, ID: 133, AU/NZ: 61) → 294 after competitor exclusion
+- Tiers: Strategic=105, Growth=145, Nurture=44
+  - SG: T1=39, T2=18, T3=25 (source file tiers, 1 competitor excluded)
+  - ID: T1=38, T2=95, T3=0 (computed)
+  - MY: T1=12, T2=8, T3=0 (computed)
+  - AU/NZ: T1=16, T2=24, T3=19 (computed)
+- Y1 Pipeline: $219.9M | Y1 Revenue: $74M
+- 3Y Pipeline: $1,055.5M | 3Y Revenue: $411M
 - Total accounts: 423 (294 prospects + 129 AMS)
 - NTT DATA FY starts April: FY26=Apr'26–Mar'27
+
+## Scoring & Tiering
+- **SG**: Uses `NTT Urgency` column from source file (Tier 1→Strategic, Tier 2→Growth, Tier 3→Nurture)
+- **ID/MY/AU**: Computed score: MigTarget(+30) + MgdSvc(+18) + SAP IB(+15) + NTTCust(+12) + Rev(0-15 log) + Industry(0-7) + Country(0-3)
+- Thresholds: Strategic≥67, Growth 47-66, Nurture<47
+- `sourceTier` field on ProspectRecord (optional, only SG has it)
+- Audit trail: GTM plan response includes `auditSummary` with full formula, per-country breakdown, pipeline formulas
+- Frontend: Expandable score breakdown per account, "Source: Tier X" badge for SG accounts

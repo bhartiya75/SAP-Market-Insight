@@ -797,23 +797,53 @@ Return JSON with these fields:
       };
 
       const scoredProspects = filteredProspects.map(p => {
-        let score = 0;
-        if (p.migrationTarget === "Migration Target") score += 30;
-        if (p.migrationTarget === "Managed Services Potential") score += 18;
-        if (p.sapInstallBase === "Yes") score += 15;
-        if (p.nttCustomer === "Existing Customer") score += 12;
+        const migrationScore = p.migrationTarget === "Migration Target" ? 30 : 0;
+        const managedSvcScore = p.migrationTarget === "Managed Services Potential" ? 18 : 0;
+        const sapIBScore = p.sapInstallBase === "Yes" ? 15 : 0;
+        const nttCustomerScore = p.nttCustomer === "Existing Customer" ? 12 : 0;
         const rev = Math.max(p.revenue || 0, 1e6);
-        const revScore = Math.min(15, Math.round(Math.log10(rev) / Math.log10(400e9) * 15));
-        score += revScore;
+        const revenueScore = Math.min(15, Math.round(Math.log10(rev) / Math.log10(400e9) * 15));
         const ind = p.broaderIndustry || p.industry || "";
-        score += industryScores[ind] || 2;
-        score += countryScores[p.country] || 1;
-        return { ...p, score };
+        const indScore = industryScores[ind] || 2;
+        const cntScore = countryScores[p.country] || 1;
+        const totalScore = migrationScore + managedSvcScore + sapIBScore + nttCustomerScore + revenueScore + indScore + cntScore;
+
+        let assignedTier: string;
+        let tierSource: string;
+        if (p.sourceTier && p.country === "Singapore") {
+          tierSource = "file";
+          if (p.sourceTier === "Tier 1") assignedTier = "Strategic";
+          else if (p.sourceTier === "Tier 2") assignedTier = "Growth";
+          else assignedTier = "Nurture";
+        } else {
+          tierSource = "computed";
+          if (totalScore >= 67) assignedTier = "Strategic";
+          else if (totalScore >= 47) assignedTier = "Growth";
+          else assignedTier = "Nurture";
+        }
+
+        return {
+          ...p,
+          score: totalScore,
+          assignedTier,
+          tierSource,
+          scoreBreakdown: {
+            migrationScore,
+            managedSvcScore,
+            sapIBScore,
+            nttCustomerScore,
+            revenueScore,
+            industryScore: indScore,
+            industryMatched: ind,
+            countryScore: cntScore,
+            totalScore,
+          },
+        };
       });
 
-      const tier1 = scoredProspects.filter(p => p.score >= 67);
-      const tier2 = scoredProspects.filter(p => p.score >= 47 && p.score < 67);
-      const tier3 = scoredProspects.filter(p => p.score < 47);
+      const tier1 = scoredProspects.filter(p => p.assignedTier === "Strategic");
+      const tier2 = scoredProspects.filter(p => p.assignedTier === "Growth");
+      const tier3 = scoredProspects.filter(p => p.assignedTier === "Nurture");
 
       function tierStats(tierProspects: typeof scoredProspects, tierName: string, dealSizeMin: number, dealSizeMax: number, cycleMonths: number) {
         const avgScore = tierProspects.length > 0 ? Math.round(tierProspects.reduce((s, p) => s + p.score, 0) / tierProspects.length) : 0;
@@ -830,7 +860,7 @@ Return JSON with these fields:
         const netNew = tierProspects.filter(p => p.nttCustomer === "Net New Name").length;
         const migrationTargets = tierProspects.filter(p => p.migrationTarget === "Migration Target").length;
         const avgDealSize = (dealSizeMin + dealSizeMax) / 2;
-        const topAccounts = tierProspects.sort((a, b) => b.score - a.score || b.revenue - a.revenue).slice(0, 8).map(p => ({
+        const topAccounts = tierProspects.sort((a, b) => b.score - a.score || b.revenue - a.revenue).slice(0, 10).map(p => ({
           name: p.accountName,
           country: p.country,
           industry: p.broaderIndustry || p.industry,
@@ -838,13 +868,17 @@ Return JSON with these fields:
           revenue: p.revenue,
           relationship: p.nttCustomer,
           migration: p.migrationTarget,
+          tierSource: p.tierSource,
+          sourceTier: p.sourceTier || null,
+          scoreBreakdown: p.scoreBreakdown,
         }));
 
         return {
           tier: tierName,
           count: tierProspects.length,
           avgScore,
-          scoreRange: tierName === "Strategic" ? "67-100" : tierName === "Growth" ? "47-66" : "0-46",
+          scoreRange: tierProspects.length > 0 ? `${Math.min(...tierProspects.map(p => p.score))}-${Math.max(...tierProspects.map(p => p.score))}` : "N/A",
+          tierAssignmentMethod: tierProspects.some(p => p.tierSource === "file") ? "Source file (SG: NTT Urgency) + Computed score (others)" : "Computed score formula",
           existingCustomers,
           netNew,
           migrationTargets,
@@ -897,9 +931,9 @@ Return JSON with these fields:
 
       const countryGTMPlays = ["Singapore", "Malaysia", "Indonesia", "Australia/NZ"].map(country => {
         const countryProspects = scoredProspects.filter(p => p.country === country);
-        const t1 = countryProspects.filter(p => p.score >= 67);
-        const t2 = countryProspects.filter(p => p.score >= 47 && p.score < 67);
-        const t3 = countryProspects.filter(p => p.score < 47);
+        const t1 = countryProspects.filter(p => p.assignedTier === "Strategic");
+        const t2 = countryProspects.filter(p => p.assignedTier === "Growth");
+        const t3 = countryProspects.filter(p => p.assignedTier === "Nurture");
         const migCount = countryProspects.filter(p => p.migrationTarget === "Migration Target").length;
         const nttCust = countryProspects.filter(p => p.nttCustomer === "Existing Customer").length;
         const amsInCountry = ams.filter(a => {
@@ -1154,6 +1188,75 @@ Return JSON with these fields:
         formula: `Y1 ROI = (revenue[$${expectedRevenueY1}M] / investment[$${(totalInvestment / 1000).toFixed(0)}K] - 1) × 100 = ${Math.round((expectedRevenueY1 * 1e6 / totalInvestment - 1) * 100)}% | 3Y ROI = ($${Math.round(totalRevenue3Y * 10) / 10}M / $${(totalInvestment3YK / 1000).toFixed(1)}M - 1) × 100 = ${Math.round((totalRevenue3Y * 1e6 / (totalInvestment3YK * 1000) - 1) * 100)}%`,
       };
 
+      const auditSummary = {
+        scoringFormula: {
+          description: "Composite score = Migration Target(+30) + Managed Services(+18) + SAP IB(+15) + NTT Customer(+12) + Revenue(0-15 log scale) + Industry(0-7) + Country(0-3). Max theoretical = 82.",
+          components: [
+            { name: "Migration Target", weight: 30, condition: "Migration Target vs Managed Services Potential = 'Migration Target'" },
+            { name: "Managed Services", weight: 18, condition: "Migration Target vs Managed Services Potential = 'Managed Services Potential'" },
+            { name: "SAP Install Base", weight: 15, condition: "SAP Install Base = Yes" },
+            { name: "NTT Customer", weight: 12, condition: "NTT DATA existing customer" },
+            { name: "Revenue", weight: "0-15", condition: "log10(revenue) / log10(400B) × 15, capped at 15" },
+            { name: "Industry", weight: "0-7", condition: "Industry priority mapping (Mining/Energy=7, BFSI/Mfg=6, CPG=5, etc.)" },
+            { name: "Country", weight: "0-3", condition: "Indonesia=3, AU/NZ=2, Malaysia=2, Singapore=1" },
+          ],
+          tierThresholds: {
+            strategic: "Score ≥ 67 OR Singapore source file Tier 1",
+            growth: "Score 47–66 OR Singapore source file Tier 2",
+            nurture: "Score < 47 OR Singapore source file Tier 3",
+          },
+        },
+        tierAssignment: {
+          singapore: {
+            method: "Source file (NTT Urgency column)",
+            note: "Singapore tiers come directly from the NTT Urgency field in the source Excel file. Computed scores shown for audit only.",
+            distribution: {
+              strategic: tier1.filter(p => p.country === "Singapore").length,
+              growth: tier2.filter(p => p.country === "Singapore").length,
+              nurture: tier3.filter(p => p.country === "Singapore").length,
+            },
+          },
+          indonesia: {
+            method: "Computed score formula",
+            distribution: {
+              strategic: tier1.filter(p => p.country === "Indonesia").length,
+              growth: tier2.filter(p => p.country === "Indonesia").length,
+              nurture: tier3.filter(p => p.country === "Indonesia").length,
+            },
+          },
+          malaysia: {
+            method: "Computed score formula",
+            distribution: {
+              strategic: tier1.filter(p => p.country === "Malaysia").length,
+              growth: tier2.filter(p => p.country === "Malaysia").length,
+              nurture: tier3.filter(p => p.country === "Malaysia").length,
+            },
+          },
+          "australia_nz": {
+            method: "Computed score formula",
+            distribution: {
+              strategic: tier1.filter(p => p.country === "Australia/NZ").length,
+              growth: tier2.filter(p => p.country === "Australia/NZ").length,
+              nurture: tier3.filter(p => p.country === "Australia/NZ").length,
+            },
+          },
+        },
+        pipelineFormulas: {
+          tier1: `${tier1.length} accounts × $1.25M avg deal = $${(tier1.length * 1.25).toFixed(1)}M pipeline (35% win rate → $${(tier1.length * 1.25 * 0.35).toFixed(1)}M revenue)`,
+          tier2: `${tier2.length} accounts × $350K avg deal = $${(tier2.length * 0.35).toFixed(1)}M pipeline (25% win rate → $${(tier2.length * 0.35 * 0.25).toFixed(1)}M revenue)`,
+          tier3: `${tier3.length} accounts × $125K avg deal = $${(tier3.length * 0.125).toFixed(1)}M pipeline (15% win rate → $${(tier3.length * 0.125 * 0.15).toFixed(1)}M revenue)`,
+          ams: `${amsInScope.length} accounts × $250K avg upsell = $${amsUpsellPipelineM}M pipeline (45% win rate → $${amsExpectedRevenueM}M revenue)`,
+          total: `Total Y1 Pipeline = $${totalPipeline}M → Expected Revenue = $${expectedRevenueY1}M`,
+        },
+        dataIntegrity: {
+          totalParsedProspects: prospects.length,
+          afterCompetitorExclusion: filteredProspects.length,
+          competitorsExcluded: prospects.length - filteredProspects.length,
+          sourceTierAccounts: filteredProspects.filter(p => p.sourceTier).length,
+          computedTierAccounts: filteredProspects.filter(p => !p.sourceTier).length,
+        },
+      };
+
       res.json({
         tiers: tierData,
         amsUpsell,
@@ -1163,6 +1266,7 @@ Return JSON with these fields:
         annualSummary,
         quarterlyWaterfall,
         roi,
+        auditSummary,
         summary: {
           totalProspectAccounts: totalProspectAccounts,
           totalAmsAccounts: amsUpsell.totalAccounts,
@@ -1780,12 +1884,23 @@ Return JSON with these fields:
         score += Math.min(15, Math.round(Math.log10(rev) / Math.log10(400e9) * 15));
         score += industryScores[p.broaderIndustry || p.industry || ""] || 2;
         score += countryScoresExec[p.country] || 1;
-        return { ...p, score };
+
+        let assignedTier: string;
+        if (p.sourceTier && p.country === "Singapore") {
+          if (p.sourceTier === "Tier 1") assignedTier = "Strategic";
+          else if (p.sourceTier === "Tier 2") assignedTier = "Growth";
+          else assignedTier = "Nurture";
+        } else {
+          if (score >= 67) assignedTier = "Strategic";
+          else if (score >= 47) assignedTier = "Growth";
+          else assignedTier = "Nurture";
+        }
+        return { ...p, score, assignedTier };
       });
 
-      const tier1 = scoredProspects.filter(p => p.score >= 67);
-      const tier2 = scoredProspects.filter(p => p.score >= 47 && p.score < 67);
-      const tier3 = scoredProspects.filter(p => p.score < 47);
+      const tier1 = scoredProspects.filter(p => p.assignedTier === "Strategic");
+      const tier2 = scoredProspects.filter(p => p.assignedTier === "Growth");
+      const tier3 = scoredProspects.filter(p => p.assignedTier === "Nurture");
 
       const t1PipeM = Math.round(tier1.length * 1250000 / 1e6 * 10) / 10;
       const t2PipeM = Math.round(tier2.length * 350000 / 1e6 * 10) / 10;
@@ -1926,19 +2041,8 @@ Return JSON with these fields:
       };
 
       const countrySnapshot = focusCountries.map(c => {
-        const prospectsInC = filteredProspects.filter(p => p.country === c);
-        const t1 = prospectsInC.filter(p => {
-          let s = 0;
-          if (p.migrationTarget === "Migration Target") s += 30;
-          if (p.migrationTarget === "Managed Services Potential") s += 18;
-          if (p.sapInstallBase === "Yes") s += 15;
-          if (p.nttCustomer === "Existing Customer") s += 12;
-          const rev = Math.max(p.revenue || 0, 1e6);
-          s += Math.min(15, Math.round(Math.log10(rev) / Math.log10(400e9) * 15));
-          s += industryScores[p.broaderIndustry || p.industry || ""] || 2;
-          s += countryScoresExec[p.country] || 1;
-          return s >= 67;
-        }).length;
+        const prospectsInC = scoredProspects.filter(p => p.country === c);
+        const t1 = prospectsInC.filter(p => p.assignedTier === "Strategic").length;
         const amsInC = amsInScope.filter(a => (focusCountryMapExec[a.country] || a.country) === c).length;
         const migTgts = prospectsInC.filter(p => p.migrationTarget === "Migration Target").length;
         const nttCust = prospectsInC.filter(p => p.nttCustomer === "Existing Customer").length;
