@@ -1505,7 +1505,8 @@ Return JSON with these fields:
       const postLossTargets = winLossRecords
         .filter(r => {
           const pl = (r.postLossOpportunity || "").toLowerCase();
-          return pl.length > 5 && pl !== "n/a" && pl !== "unknown" && !pl.includes("no.") && pl !== "no";
+          const name = (r.accountName || "").toLowerCase();
+          return pl.length > 5 && pl !== "n/a" && pl !== "unknown" && !pl.includes("no.") && pl !== "no" && !name.includes("ntt");
         })
         .reduce((acc, r) => {
           const existing = acc.find(a => a.accountName === r.accountName);
