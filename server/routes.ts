@@ -1022,6 +1022,49 @@ Return JSON with these fields:
         "Australia/NZ": { marketSizeM: 1200, cagr: 8.2 },
       };
 
+      const demandAreaDefsGTM = [
+        {
+          area: "S/4HANA Migration",
+          relevantIndustries: ["Discrete Manufacturing", "Energy & Utilities", "CPG", "BFSI", "Mining", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Automotive", "Pharma / Lifesciences", "Pharma/Healthcare", "Tech/Telco/Media", "Public Sector", "Others", "Banking", "Electronics", "Manufacturing", "Logistics & Transportation", "Professional Services", "Energy & Utility"],
+          marketGrowthPct: 25.9,
+          urgency: "Critical" as const,
+          tier1Tactic: "Executive migration assessment workshops with CxO sponsors — ECC 2027 countdown, quick-start S/4HANA packages with fixed-price PoC",
+          tier2Tactic: "Migration readiness digital campaigns — webinars, ROI calculators, self-service assessment tools with partner co-sell",
+        },
+        {
+          area: "AI-First (SAP Joule & GenAI)",
+          relevantIndustries: ["Tech/Telco/Media", "BFSI", "Discrete Manufacturing", "CPG", "Energy & Utilities", "Retail/Wholesale", "Retail / Wholesale", "Retail", "Banking"],
+          marketGrowthPct: 36.9,
+          urgency: "High" as const,
+          tier1Tactic: "Executive AI readiness workshops — demonstrate Joule integration with S/4HANA, build business case for GenAI-powered operations with CxO sponsors",
+          tier2Tactic: "AI use-case discovery workshops via industry events — showcase SAP AI copilot demos, Clean Core readiness assessments for AI activation",
+        },
+        {
+          area: "RISE with SAP / Cloud ERP",
+          relevantIndustries: ["Discrete Manufacturing", "Energy & Utilities", "CPG", "Tech/Telco/Media", "BFSI", "Retail/Wholesale", "Retail / Wholesale", "Retail"],
+          marketGrowthPct: 15.0,
+          urgency: "High" as const,
+          tier1Tactic: "RISE co-sell with SAP — joint executive sessions, custom cloud migration roadmaps leveraging NTT RISE validation (1 of 8 globally)",
+          tier2Tactic: "RISE migration bundles with AMS — standardized cloud migration packages, partner event showcases, offshore cost advantage positioning",
+        },
+        {
+          area: "Clean Core & BTP Extensions",
+          relevantIndustries: ["Tech/Telco/Media", "BFSI", "Discrete Manufacturing", "CPG"],
+          marketGrowthPct: 18.0,
+          urgency: "High" as const,
+          tier1Tactic: "Clean Core technical workshops — custom extension audit, BTP integration roadmap with dedicated SA engagement",
+          tier2Tactic: "BTP developer community events — pre-built extension demos, Clean Core assessment tools, digital-led certification workshops",
+        },
+        {
+          area: "Sustainability & ESG",
+          relevantIndustries: ["Energy & Utilities", "Energy & Utility", "Mining", "Discrete Manufacturing", "CPG", "Public Sector"],
+          marketGrowthPct: 20.0,
+          urgency: "Medium" as const,
+          tier1Tactic: "Executive ESG strategy sessions — SAP Sustainability Control Tower demos, regulatory compliance roadmaps for mining & energy CxOs",
+          tier2Tactic: "Industry sustainability benchmarking webinars — ESG reporting automation demos, peer comparison workshops",
+        },
+      ];
+
       const countryGTMPlays = ["Singapore", "Malaysia", "Indonesia", "Australia/NZ"].map(country => {
         const countryProspects = scoredProspects.filter(p => p.country === country);
         const t1 = countryProspects.filter(p => p.assignedTier === "Strategic");
@@ -1073,6 +1116,38 @@ Return JSON with these fields:
           migration: p.migrationTarget,
         }));
 
+        const attackPlans = demandAreaDefsGTM.map(da => {
+          const matchingAll = countryProspects.filter(p => da.relevantIndustries.includes(p.broaderIndustry || p.industry));
+          const t1Targets = matchingAll.filter(p => p.assignedTier === "Strategic");
+          const t2Targets = matchingAll.filter(p => p.assignedTier === "Growth");
+          const migRelevant = matchingAll.filter(p => p.migrationTarget === "Migration Target").length;
+
+          const demandIntensity = Math.round(
+            (matchingAll.length / Math.max(countryProspects.length, 1)) * 100 * 0.3 +
+            (migRelevant / Math.max(matchingAll.length, 1)) * 100 * 0.3 +
+            Math.min(da.marketGrowthPct / 40 * 100, 100) * 0.2 +
+            (da.urgency === "Critical" ? 100 : da.urgency === "High" ? 75 : 50) * 0.2
+          );
+
+          const t1Active = Math.round(t1Targets.length * t1PenetrationY1);
+          const areaPipeline = Math.round(
+            (t1Active * 10 + t2Targets.length * 0.35) * 10
+          ) / 10;
+
+          return {
+            demandArea: da.area,
+            demandIntensity: Math.min(demandIntensity, 100),
+            marketGrowthPct: da.marketGrowthPct,
+            urgency: da.urgency,
+            tier1Targets: t1Targets.length,
+            tier2Targets: t2Targets.length,
+            tier1Tactic: da.tier1Tactic,
+            tier2Tactic: da.tier2Tactic,
+            estimatedPipelineM: areaPipeline,
+            topIndustries: [...new Set(matchingAll.map(p => p.broaderIndustry || p.industry))].slice(0, 4),
+          };
+        }).filter(ap => ap.tier1Targets + ap.tier2Targets > 0).sort((a, b) => b.demandIntensity - a.demandIntensity);
+
         return {
           country,
           playName,
@@ -1089,6 +1164,7 @@ Return JSON with these fields:
           expectedRevenueM: countryExpectedRev,
           quarterlyTargets: { q1: q1Pipeline, q2: q2Pipeline, q3: q3Pipeline, q4: q4Pipeline },
           topTargets,
+          attackPlans,
           formula: `Pipeline = (T1[${t1ActiveCountry} of ${t1.length} @ 15% pen]×$10M + T2[${t2.length}]×$350K + T3[${t3.length}]×$125K) = $${countryPipeline}M → expected rev $${countryExpectedRev}M`,
         };
       }).sort((a, b) => b.pipelineM - a.pipelineM);

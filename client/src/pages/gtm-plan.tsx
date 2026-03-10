@@ -12,7 +12,7 @@ import {
   TrendingUp, DollarSign, Users, Target, Rocket, ChevronDown, ChevronUp,
   Info, ArrowRight, CheckCircle, Clock, Mail, Phone, Linkedin, Globe,
   Briefcase, UserCheck, UserPlus, Layers, Calendar, Building2, Star,
-  Zap, BarChart3, CloudOff, RefreshCw, ShieldCheck,
+  Zap, BarChart3, CloudOff, RefreshCw, ShieldCheck, Sparkles,
 } from "lucide-react";
 
 function FormulaPopover({ formula, children }: { formula: string; children: React.ReactNode }) {
@@ -589,6 +589,55 @@ export default function GTMPlan() {
                     <div className="flex justify-between"><span>AMS Accounts</span><span className="font-medium text-foreground">{cp.amsAccounts}</span></div>
                     <div className="flex justify-between"><span>Expected Revenue</span><span className="font-medium text-emerald-600">${cp.expectedRevenueM}M</span></div>
                   </div>
+
+                  {cp.attackPlans && cp.attackPlans.length > 0 && (
+                    <div className="mb-3" data-testid={`attack-plans-${i}`}>
+                      <p className="text-[10px] font-semibold text-muted-foreground mb-2 uppercase tracking-wider">Attack Plan by Demand Area</p>
+                      <div className="space-y-2">
+                        {cp.attackPlans.map((ap: any, ai: number) => {
+                          const isAI = ap.demandArea.includes("AI");
+                          const urgencyColor = ap.urgency === "Critical" ? "text-red-600 bg-red-50 dark:bg-red-900/20" : ap.urgency === "High" ? "text-amber-600 bg-amber-50 dark:bg-amber-900/20" : "text-blue-600 bg-blue-50 dark:bg-blue-900/20";
+                          return (
+                            <div key={ap.demandArea} className={`rounded-lg border p-3 ${isAI ? "border-purple-200 dark:border-purple-800 bg-purple-50/30 dark:bg-purple-900/10" : ""}`} data-testid={`attack-plan-${i}-${ai}`}>
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-1.5">
+                                  {isAI && <Sparkles className="w-3.5 h-3.5 text-purple-500" />}
+                                  <span className="text-xs font-semibold">{ap.demandArea}</span>
+                                  <Badge className={`text-[9px] h-4 ${urgencyColor}`}>{ap.urgency}</Badge>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] text-muted-foreground">{ap.marketGrowthPct}% CAGR</span>
+                                  {ap.estimatedPipelineM > 0 && <span className="text-xs font-bold text-emerald-600">${ap.estimatedPipelineM}M</span>}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 mb-2">
+                                <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
+                                  <div className={`h-1.5 rounded-full ${isAI ? "bg-purple-500" : "bg-primary"}`} style={{ width: `${ap.demandIntensity}%` }} />
+                                </div>
+                                <span className="text-[10px] font-medium w-6 text-right">{ap.demandIntensity}</span>
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="p-2 rounded bg-emerald-50/50 dark:bg-emerald-900/10 border border-emerald-100 dark:border-emerald-900/30">
+                                  <div className="flex items-center justify-between mb-1">
+                                    <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Tier 1 Strategic</span>
+                                    <span className="text-[10px] font-bold text-emerald-600">{ap.tier1Targets}</span>
+                                  </div>
+                                  <p className="text-[10px] text-muted-foreground leading-tight">{ap.tier1Tactic}</p>
+                                </div>
+                                <div className="p-2 rounded bg-blue-50/50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30">
+                                  <div className="flex items-center justify-between mb-1">
+                                    <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-400">Tier 2 Growth</span>
+                                    <span className="text-[10px] font-bold text-blue-600">{ap.tier2Targets}</span>
+                                  </div>
+                                  <p className="text-[10px] text-muted-foreground leading-tight">{ap.tier2Tactic}</p>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <button
                     onClick={() => setExpandedCountry(isExpanded ? null : cp.country)}

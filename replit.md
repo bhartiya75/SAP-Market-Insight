@@ -72,6 +72,14 @@ The application is built with a modern web stack:
 - Internal toggles ("How to Win", "How We Calculate") use `data-stop-nav` attribute to prevent click propagation to the navigation handler
 - Bottom navigation CTA cards removed (redundant with drill-down)
 
+## Demand-Area Attack Plans (GTM ↔ Market Analysis Alignment)
+- **Purpose**: Links the 5 demand areas from Market Analysis (S/4HANA Migration, AI-First/Joule, RISE/Cloud, Clean Core/BTP, Sustainability) to per-country GTM execution plans
+- **Backend**: `demandAreaDefsGTM` array in `/api/gtm-plan` defines each area with relevant industries, urgency, market growth %, and tier-specific tactics (T1 strategic, T2 growth)
+- **Per-Country Computation**: For each country, filters prospects by industry match against each demand area → counts T1/T2 targets, computes `demandIntensity` via 4-factor blend: coverage (matching/total × 30%) + migration ratio (30%) + market growth (growth%/40 × 20%) + urgency weight (Critical=100, High=75, Medium=50 × 20%). `estimatedPipelineM` computed from tier deal assumptions (T1 active × $10M + T2 × $350K) — indicative per-area potential, not additive slices of country total
+- **Data Shape**: `attackPlans[]` per country — `{ demandArea, demandIntensity, marketGrowthPct, urgency, tier1Targets, tier2Targets, tier1Tactic, tier2Tactic, estimatedPipelineM, topIndustries[] }`
+- **Frontend**: Rendered below country summary stats in GTM Plan page; AI-related rows highlighted in purple with Sparkles icon; shows demand intensity bar, T1/T2 tactic cards, estimated pipeline per area
+- **AI/Joule Highlight**: AI-First demand area rows use purple border/bg and Sparkles icon to draw attention as #2 demand area (36.9% CAGR)
+
 ## Scoring & Tiering
 - **SG**: Uses `NTT Urgency` column from source file (Tier 1→Strategic, Tier 2→Growth, Tier 3→Nurture)
 - **ID/MY/AU**: Computed score: MigTarget(+30) + MgdSvc(+18) + SAP IB(+15) + NTTCust(+12) + Rev(0-15 log) + Industry(0-7) + Country(0-3)
