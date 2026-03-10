@@ -85,6 +85,132 @@ export default function Customers() {
   };
 
   const customers = data?.data || [];
+  const lowerLE = data?.lowerLE || [];
+
+  const renderCustomerCard = (c: any, i: number, prefix: string = "") => {
+    const key = c.groupName;
+    const isExpanded = expandedCard === key;
+    const insight = insights[key];
+    const isLoadingThis = loadingInsight === key;
+    const testPrefix = prefix || "";
+
+    return (
+      <Card
+        key={i}
+        className="transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 border-border/60"
+        data-testid={`card-${testPrefix}customer-${i}`}
+      >
+        <CardContent className="p-5">
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold text-sm leading-tight truncate" data-testid={`text-${testPrefix}name-${i}`} title={c.groupName}>
+                {c.groupName}
+              </h3>
+              {c.city && (
+                <div className="flex items-center gap-1 mt-1">
+                  <MapPin className="w-3 h-3 text-muted-foreground shrink-0" />
+                  <span className="text-xs text-muted-foreground truncate">{c.city}</span>
+                </div>
+              )}
+            </div>
+            <Badge className={`text-xs shrink-0 ${getSizeColor(c.tshirtSize)}`} data-testid={`badge-${testPrefix}size-${i}`}>
+              {getSizeLabel(c.tshirtSize)}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-2 mb-3 flex-wrap">
+            {c.industryGroup && (
+              <Badge variant="secondary" className="text-xs" data-testid={`badge-${testPrefix}industry-${i}`}>{c.industryGroup}</Badge>
+            )}
+            {c.sicGroup && c.sicGroup !== c.industryGroup && (
+              <Badge variant="outline" className="text-xs truncate max-w-[140px]" title={c.sicGroup}>{c.sicGroup}</Badge>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mb-3">
+            <div className="flex items-center gap-1.5">
+              <DollarSign className="w-3 h-3 text-muted-foreground" />
+              <span className="text-muted-foreground">Revenue:</span>
+              <span className="font-medium" data-testid={`text-${testPrefix}revenue-${i}`}>{formatRevenue(c.revenue)}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Users className="w-3 h-3 text-muted-foreground" />
+              <span className="text-muted-foreground">Employees:</span>
+              <span className="font-medium" data-testid={`text-${testPrefix}employees-${i}`}>{c.employees ? c.employees.toLocaleString() : "-"}</span>
+            </div>
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full text-xs"
+            onClick={() => fetchInsight(c)}
+            disabled={isLoadingThis}
+            data-testid={`button-${testPrefix}insight-${i}`}
+          >
+            {isLoadingThis ? (
+              <><Loader2 className="w-3 h-3 mr-1.5 animate-spin" />Analyzing...</>
+            ) : isExpanded ? (
+              <><ChevronUp className="w-3 h-3 mr-1.5" />Hide SAP Insights</>
+            ) : (
+              <><Sparkles className="w-3 h-3 mr-1.5" />Get SAP Insights</>
+            )}
+          </Button>
+
+          {isExpanded && (
+            <div className="mt-3 pt-3 border-t border-border/60 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200" data-testid={`panel-${testPrefix}insight-${i}`}>
+              {isLoadingThis ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-5/6" />
+                </div>
+              ) : insight?.error ? (
+                <p className="text-xs text-destructive">Failed to generate insights. Please try again.</p>
+              ) : insight ? (
+                <>
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <Target className="w-3 h-3 text-primary" />
+                      <span className="text-xs font-semibold text-primary">SAP Landscape</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{insight.sapLandscape}</p>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <TrendingUp className="w-3 h-3 text-green-600 dark:text-green-400" />
+                      <span className="text-xs font-semibold text-green-600 dark:text-green-400">Opportunities</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {insight.opportunities?.map((opp: string, oi: number) => (
+                        <Badge key={oi} variant="secondary" className="text-[10px] bg-green-500/10 text-green-700 dark:text-green-300 border-green-500/20">
+                          {opp}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <Lightbulb className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                      <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">Engagement Approach</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{insight.engagementApproach}</p>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <BarChart3 className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">Industry Trends</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{insight.industryTrends}</p>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    );
+  };
 
   return (
     <div className="p-6 space-y-5" data-testid="customers-page">
@@ -179,129 +305,27 @@ export default function Customers() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="customer-grid">
-          {customers.map((c: any, i: number) => {
-            const key = c.groupName;
-            const isExpanded = expandedCard === key;
-            const insight = insights[key];
-            const isLoadingThis = loadingInsight === key;
+          {customers.map((c: any, i: number) => renderCustomerCard(c, i))}
+        </div>
+      )}
 
-            return (
-              <Card
-                key={i}
-                className="transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 border-border/60"
-                data-testid={`card-customer-${i}`}
-              >
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-semibold text-sm leading-tight truncate" data-testid={`text-name-${i}`} title={c.groupName}>
-                        {c.groupName}
-                      </h3>
-                      {c.city && (
-                        <div className="flex items-center gap-1 mt-1">
-                          <MapPin className="w-3 h-3 text-muted-foreground shrink-0" />
-                          <span className="text-xs text-muted-foreground truncate">{c.city}</span>
-                        </div>
-                      )}
-                    </div>
-                    <Badge className={`text-xs shrink-0 ${getSizeColor(c.tshirtSize)}`} data-testid={`badge-size-${i}`}>
-                      {getSizeLabel(c.tshirtSize)}
-                    </Badge>
-                  </div>
-
-                  <div className="flex items-center gap-2 mb-3 flex-wrap">
-                    {c.industryGroup && (
-                      <Badge variant="secondary" className="text-xs" data-testid={`badge-industry-${i}`}>{c.industryGroup}</Badge>
-                    )}
-                    {c.sicGroup && c.sicGroup !== c.industryGroup && (
-                      <Badge variant="outline" className="text-xs truncate max-w-[140px]" title={c.sicGroup}>{c.sicGroup}</Badge>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mb-3">
-                    <div className="flex items-center gap-1.5">
-                      <DollarSign className="w-3 h-3 text-muted-foreground" />
-                      <span className="text-muted-foreground">Revenue:</span>
-                      <span className="font-medium" data-testid={`text-revenue-${i}`}>{formatRevenue(c.revenue)}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Users className="w-3 h-3 text-muted-foreground" />
-                      <span className="text-muted-foreground">Employees:</span>
-                      <span className="font-medium" data-testid={`text-employees-${i}`}>{c.employees ? c.employees.toLocaleString() : "-"}</span>
-                    </div>
-                  </div>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full text-xs"
-                    onClick={() => fetchInsight(c)}
-                    disabled={isLoadingThis}
-                    data-testid={`button-insight-${i}`}
-                  >
-                    {isLoadingThis ? (
-                      <><Loader2 className="w-3 h-3 mr-1.5 animate-spin" />Analyzing...</>
-                    ) : isExpanded ? (
-                      <><ChevronUp className="w-3 h-3 mr-1.5" />Hide SAP Insights</>
-                    ) : (
-                      <><Sparkles className="w-3 h-3 mr-1.5" />Get SAP Insights</>
-                    )}
-                  </Button>
-
-                  {isExpanded && (
-                    <div className="mt-3 pt-3 border-t border-border/60 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200" data-testid={`panel-insight-${i}`}>
-                      {isLoadingThis ? (
-                        <div className="space-y-2">
-                          <Skeleton className="h-4 w-full" />
-                          <Skeleton className="h-4 w-3/4" />
-                          <Skeleton className="h-4 w-5/6" />
-                        </div>
-                      ) : insight?.error ? (
-                        <p className="text-xs text-destructive">Failed to generate insights. Please try again.</p>
-                      ) : insight ? (
-                        <>
-                          <div>
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <Target className="w-3 h-3 text-primary" />
-                              <span className="text-xs font-semibold text-primary">SAP Landscape</span>
-                            </div>
-                            <p className="text-xs text-muted-foreground leading-relaxed">{insight.sapLandscape}</p>
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-1.5 mb-1.5">
-                              <TrendingUp className="w-3 h-3 text-green-600 dark:text-green-400" />
-                              <span className="text-xs font-semibold text-green-600 dark:text-green-400">Opportunities</span>
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                              {insight.opportunities?.map((opp: string, oi: number) => (
-                                <Badge key={oi} variant="secondary" className="text-[10px] bg-green-500/10 text-green-700 dark:text-green-300 border-green-500/20">
-                                  {opp}
-                                </Badge>
-                              ))}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <Lightbulb className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">Engagement Approach</span>
-                            </div>
-                            <p className="text-xs text-muted-foreground leading-relaxed">{insight.engagementApproach}</p>
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <BarChart3 className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                              <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">Industry Trends</span>
-                            </div>
-                            <p className="text-xs text-muted-foreground leading-relaxed">{insight.industryTrends}</p>
-                          </div>
-                        </>
-                      ) : null}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+      {!isLoading && lowerLE.length > 0 && (
+        <div className="space-y-4" data-testid="lower-le-section">
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-border" />
+            <div className="flex items-center gap-2 px-3">
+              <MapPin className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <h2 className="text-lg font-semibold text-amber-600 dark:text-amber-400">Lower LE Opportunities — Australia</h2>
+              <Badge variant="outline" className="text-xs border-amber-500/30 text-amber-600 dark:text-amber-400">{lowerLE.length} accounts</Badge>
+            </div>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+          <p className="text-sm text-muted-foreground text-center">
+            L-sized Australian accounts with existing NTT DATA relationships — strong upsell and expansion potential
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="lower-le-grid">
+            {lowerLE.map((c: any, i: number) => renderCustomerCard(c, i, "lle-"))}
+          </div>
         </div>
       )}
     </div>

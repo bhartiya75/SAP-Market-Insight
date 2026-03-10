@@ -93,8 +93,8 @@ export function parseAllProspects(): ProspectRecord[] {
   const prospects: ProspectRecord[] = [];
 
   try {
-    const sgWb = readFile(path.join(basePath, "SG_Account_Planning_LE_Prospects_-_TAM_2_1773038557334.xlsx"));
-    const sgSheet = sgWb.Sheets["SG Prospects - LE"];
+    const sgWb = readFile(path.join(basePath, "SG_Account_Planning_LE_Prospects_SAP_19012026_1773109749048.xlsx"));
+    const sgSheet = sgWb.Sheets["SAP RISE and Cloud Services"];
     if (sgSheet) {
       const sgData = xlsxUtils.sheet_to_json(sgSheet) as any[];
       sgData.forEach((row: any) => {
@@ -107,11 +107,11 @@ export function parseAllProspects(): ProspectRecord[] {
             broaderIndustry: row["Industry"] || "",
             sapInstallBase: normalizeSAPInstall(row["SAP Install Base [Yes/No]"]),
             migrationTarget: normalizeMigrationTarget(row["Migration Target vs Managed Services Potential"]),
-            nttCustomer: normalizeNTTCustomer(row["NTT Data Inc. Existing Customer vs NNN"]),
+            nttCustomer: "Net New Name",
             parentCompany: row["Global Ultimate Company"] || "",
-            parentCountry: row["Global Entity/Parent Location"] || "",
+            parentCountry: "",
             revenue: row["Company Turnover [USD]"] || 0,
-            revenueSegment: row["Customer Segment"] || "Large Enterprise",
+            revenueSegment: "Large Enterprise",
             segment: "Large Enterprise",
           });
         }

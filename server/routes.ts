@@ -109,9 +109,22 @@ export async function registerRoutes(
 
       customers.sort((a, b) => (b.revenue || 0) - (a.revenue || 0));
 
+      const allCustomers = getCustomers();
+      const auCities = ["sydney", "melbourne", "brisbane", "perth", "adelaide", "canberra", "hobart", "darwin", "gold coast", "newcastle", "wollongong", "geelong", "cairns", "townsville", "toowoomba", "ballarat", "bendigo", "mackay", "rockhampton", "launceston", "bunbury", "gladstone", "docklands", "bella vista", "north ryde", "chatswood", "parramatta", "mascot", "southbank", "east melbourne", "port melbourne", "south melbourne", "richmond", "hawthorn", "st leonards", "macquarie park", "brisbane city"];
+      const lowerLE = allCustomers.filter(c => {
+        const n = c.groupName.toLowerCase();
+        if (excludeKeywords.some(kw => n.includes(kw))) return false;
+        if (!c.tshirtSize.includes("06: L")) return false;
+        const city = (c.city || "").toLowerCase();
+        const nameHasAu = n.includes("australia") || n.includes("pty ltd");
+        return auCities.some(ac => city.includes(ac)) || nameHasAu;
+      }).sort((a, b) => (b.revenue || 0) - (a.revenue || 0));
+
       res.json({
         total: customers.length,
         data: customers,
+        lowerLE: lowerLE,
+        lowerLETotal: lowerLE.length,
       });
     } catch (e: any) {
       res.status(500).json({ error: e.message });

@@ -21,7 +21,7 @@ The application is built with a modern web stack:
 
 ## External Dependencies
 - **Data Files**:
-    - `SG_Account_Planning_LE_Prospects_-_TAM_2_*.xlsx`
+    - `SG_Account_Planning_LE_Prospects_SAP_19012026_*.xlsx` (Sheet: "SAP RISE and Cloud Services", 83 SAP IB prospects)
     - `SAP_LE_SME_Target_Customer_Analysis_-_Malaysia_2_*.xlsx`
     - `ID_Account_Planning_LE_Prospects_-_TAM_v2_2_*.xlsx`
     - `AU_Account_Planning_LE_Prospects_-_TAM.v2_2_*.xlsx`
@@ -29,3 +29,15 @@ The application is built with a modern web stack:
     - `NTT_AMS_Customer_GTM_Motion_*.pptx`
 - **OpenAI**: Utilizes `gpt-4o-mini` for generating AI-powered SAP engagement insights.
 - **Apollo.io / Clay.com**: The ABM Targeting stage is designed to export data for integration with these platforms for marketing workflows.
+
+## Customers Page Features
+- **XL+ Strategic Accounts**: Fiori-style card grid (~96 accounts), NTT/SAP entities excluded, sorted by revenue
+- **Lower LE Opportunities — Australia**: Separate section showing L-sized Australian customers from Mining Meister with proven NTT relationships
+- **AI SAP Insights**: Per-card OpenAI-powered analysis via POST `/api/customers/insights` (shared with AMS page)
+
+## Key Numbers (with updated SG data)
+- Total SAP IB Prospects: 297 (SG: 83, MY: 20, ID: 133, AU/NZ: 61)
+- Y1 Pipeline: $196.7M | Y1 Revenue: $64.5M
+- 3Y Pipeline: $944.1M | 3Y Revenue: $365.8M
+- Total accounts: 423 (294 prospects + 129 AMS)
+- NTT DATA FY starts April: FY26=Apr'26–Mar'27
