@@ -229,6 +229,36 @@ export default function GTMPlan() {
         </Card>
       </div>
 
+      <div className="rounded-lg border border-blue-200 bg-blue-50/50 dark:bg-blue-950/20 dark:border-blue-900 p-4" data-testid="pipeline-market-explainer">
+        <div className="flex items-start gap-3">
+          <Info className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+          <div className="space-y-2 text-sm">
+            <p className="font-medium text-blue-900 dark:text-blue-300">Pipeline vs. Influenceable Market</p>
+            <p className="text-muted-foreground">
+              The <span className="font-medium text-foreground">${summary.influenceableMarketM}M</span> influenceable market is the total addressable opportunity across all 4 countries. 
+              Y1 pipeline of <span className="font-medium text-foreground">${summary.totalPipelineM}M</span> reflects realistic penetration rates — only ~15% of Tier 1 strategic accounts are actively pursued in Year 1, with smaller deal sizes for Tier 2/3. 
+              As penetration grows (15% → 25% → 35%), the 3-year pipeline reaches <span className="font-medium text-foreground">${summary.threeYearPipelineM}M</span>.
+            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <div className="h-2.5 rounded-full bg-primary/70" style={{ width: "120px" }} />
+                <span className="text-xs text-muted-foreground whitespace-nowrap">${summary.influenceableMarketM}M TAM</span>
+              </div>
+              <ArrowRight className="w-3 h-3 text-muted-foreground shrink-0" />
+              <div className="flex items-center gap-1.5">
+                <div className="h-2.5 rounded-full bg-blue-500" style={{ width: `${summary.influenceableMarketM > 0 ? Math.round((summary.totalPipelineM / summary.influenceableMarketM) * 120) : 0}px` }} />
+                <span className="text-xs text-muted-foreground whitespace-nowrap">${summary.totalPipelineM}M Y1 Pipeline ({summary.influenceableMarketM > 0 ? Math.round((summary.totalPipelineM / summary.influenceableMarketM) * 100) : 0}%)</span>
+              </div>
+              <ArrowRight className="w-3 h-3 text-muted-foreground shrink-0" />
+              <div className="flex items-center gap-1.5">
+                <div className="h-2.5 rounded-full bg-emerald-500" style={{ width: `${summary.influenceableMarketM > 0 ? Math.round((summary.expectedRevenueY1M / summary.influenceableMarketM) * 120) : 0}px` }} />
+                <span className="text-xs text-muted-foreground whitespace-nowrap">${summary.expectedRevenueY1M}M Y1 Revenue ({summary.influenceableMarketM > 0 ? Math.round((summary.expectedRevenueY1M / summary.influenceableMarketM) * 100) : 0}%)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div>
         <div className="flex items-center gap-2 mb-4">
           <Layers className="w-5 h-5 text-primary" />
