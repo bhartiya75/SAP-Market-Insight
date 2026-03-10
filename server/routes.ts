@@ -885,17 +885,17 @@ Return JSON with these fields:
           topIndustries,
           countryBreakdown,
           topAccounts,
-          dealSizeRange: `$${(dealSizeMin / 1000).toFixed(0)}K-$${dealSizeMax >= 1e6 ? (dealSizeMax / 1e6).toFixed(0) + "M" : (dealSizeMax / 1000).toFixed(0) + "K"}`,
+          dealSizeRange: `$${dealSizeMin >= 1e6 ? (dealSizeMin / 1e6).toFixed(0) + "M" : (dealSizeMin / 1000).toFixed(0) + "K"}-$${dealSizeMax >= 1e6 ? (dealSizeMax / 1e6).toFixed(0) + "M" : (dealSizeMax / 1000).toFixed(0) + "K"}`,
           avgDealSizeK: avgDealSize / 1000,
           cycleMonths,
           pipelinePotentialM: Math.round(tierProspects.length * avgDealSize / 1e6 * 10) / 10,
-          formula: `Pipeline = ${tierProspects.length} accounts × $${(avgDealSize / 1000).toFixed(0)}K avg deal = $${(tierProspects.length * avgDealSize / 1e6).toFixed(1)}M`,
+          formula: `Pipeline = ${tierProspects.length} accounts × $${avgDealSize >= 1e6 ? (avgDealSize / 1e6).toFixed(0) + "M" : (avgDealSize / 1000).toFixed(0) + "K"} avg deal = $${(tierProspects.length * avgDealSize / 1e6).toFixed(1)}M`,
         };
       }
 
       const tierData = [
         {
-          ...tierStats(tier1, "Strategic", 500000, 2000000, 9),
+          ...tierStats(tier1, "Strategic", 5000000, 15000000, 9),
           approach: "High-Touch Direct Sales",
           motion: "Executive-led engagement with dedicated account teams. CxO-level relationships, custom solution workshops, multi-year transformation roadmaps.",
           winRatePct: 35,
@@ -944,7 +944,7 @@ Return JSON with these fields:
         const market = countryMarketData[country] || { marketSizeM: 500, cagr: 9 };
 
         const totalAccounts = countryProspects.length;
-        const avgDeal = (t1.length * 1250000 + t2.length * 350000 + t3.length * 125000) / Math.max(totalAccounts, 1);
+        const avgDeal = (t1.length * 10000000 + t2.length * 350000 + t3.length * 125000) / Math.max(totalAccounts, 1);
         const countryPipeline = Math.round(totalAccounts * avgDeal / 1e6 * 10) / 10;
         const countryExpectedRev = Math.round(countryPipeline * 0.25 * 10) / 10;
 
@@ -996,7 +996,7 @@ Return JSON with these fields:
           expectedRevenueM: countryExpectedRev,
           quarterlyTargets: { q1: q1Pipeline, q2: q2Pipeline, q3: q3Pipeline, q4: q4Pipeline },
           topTargets,
-          formula: `Pipeline = (T1[${t1.length}]×$1.25M + T2[${t2.length}]×$350K + T3[${t3.length}]×$125K) = $${countryPipeline}M → expected rev $${countryExpectedRev}M (25% win rate)`,
+          formula: `Pipeline = (T1[${t1.length}]×$10M + T2[${t2.length}]×$350K + T3[${t3.length}]×$125K) = $${countryPipeline}M → expected rev $${countryExpectedRev}M (25% win rate)`,
         };
       }).sort((a, b) => b.pipelineM - a.pipelineM);
 
@@ -1242,7 +1242,7 @@ Return JSON with these fields:
           },
         },
         pipelineFormulas: {
-          tier1: `${tier1.length} accounts × $1.25M avg deal = $${(tier1.length * 1.25).toFixed(1)}M pipeline (35% win rate → $${(tier1.length * 1.25 * 0.35).toFixed(1)}M revenue)`,
+          tier1: `${tier1.length} accounts × $10M avg deal = $${(tier1.length * 10).toFixed(1)}M pipeline (35% win rate → $${(tier1.length * 10 * 0.35).toFixed(1)}M revenue)`,
           tier2: `${tier2.length} accounts × $350K avg deal = $${(tier2.length * 0.35).toFixed(1)}M pipeline (25% win rate → $${(tier2.length * 0.35 * 0.25).toFixed(1)}M revenue)`,
           tier3: `${tier3.length} accounts × $125K avg deal = $${(tier3.length * 0.125).toFixed(1)}M pipeline (15% win rate → $${(tier3.length * 0.125 * 0.15).toFixed(1)}M revenue)`,
           ams: `${amsInScope.length} accounts × $250K avg upsell = $${amsUpsellPipelineM}M pipeline (45% win rate → $${amsExpectedRevenueM}M revenue)`,
@@ -1902,7 +1902,7 @@ Return JSON with these fields:
       const tier2 = scoredProspects.filter(p => p.assignedTier === "Growth");
       const tier3 = scoredProspects.filter(p => p.assignedTier === "Nurture");
 
-      const t1PipeM = Math.round(tier1.length * 1250000 / 1e6 * 10) / 10;
+      const t1PipeM = Math.round(tier1.length * 10000000 / 1e6 * 10) / 10;
       const t2PipeM = Math.round(tier2.length * 350000 / 1e6 * 10) / 10;
       const t3PipeM = Math.round(tier3.length * 125000 / 1e6 * 10) / 10;
       const prospectPipeline = Math.round((t1PipeM + t2PipeM + t3PipeM) * 10) / 10;
@@ -2047,7 +2047,7 @@ Return JSON with these fields:
         const migTgts = prospectsInC.filter(p => p.migrationTarget === "Migration Target").length;
         const nttCust = prospectsInC.filter(p => p.nttCustomer === "Existing Customer").length;
         const market = countryMarketDataExec[c];
-        const pipeM = Math.round((t1 * 1.25 + (prospectsInC.length - t1) * 0.35) * 10) / 10;
+        const pipeM = Math.round((t1 * 10 + (prospectsInC.length - t1) * 0.35) * 10) / 10;
 
         return {
           country: c,

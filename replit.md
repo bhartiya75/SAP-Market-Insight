@@ -42,8 +42,9 @@ The application is built with a modern web stack:
   - ID: T1=38, T2=95, T3=0 (computed)
   - MY: T1=12, T2=8, T3=0 (computed)
   - AU/NZ: T1=16, T2=24, T3=19 (computed)
-- Y1 Pipeline: $219.9M | Y1 Revenue: $74M
-- 3Y Pipeline: $1,055.5M | 3Y Revenue: $411M
+- Deal sizes: T1=$5M-$15M (avg $10M), T2=$200K-$500K, T3=$50K-$200K, AMS=$250K upsell
+- Y1 Pipeline: $1,138.6M | Y1 Revenue: $395.5M
+- 3Y Pipeline: $5,465.3M | 3Y Revenue: $2,139.5M
 - Total accounts: 423 (294 prospects + 129 AMS)
 - NTT DATA FY starts April: FY26=Apr'26–Mar'27
 
