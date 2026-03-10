@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { parseAllProspects, parseNTTCustomers, parseAMSCustomers, generateAnalytics } from "./data/parseExcel";
-import type { ProspectRecord, CustomerRecord, AMSCustomerRecord } from "./data/parseExcel";
+import { parseAllProspects, parseNTTCustomers, parseAMSCustomers, parseWinLossData, generateAnalytics } from "./data/parseExcel";
+import type { ProspectRecord, CustomerRecord, AMSCustomerRecord, WinLossRecord } from "./data/parseExcel";
 import OpenAI from "openai";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -10,6 +10,7 @@ const insightsCache = new Map<string, any>();
 let cachedProspects: ReturnType<typeof parseAllProspects> | null = null;
 let cachedCustomers: ReturnType<typeof parseNTTCustomers> | null = null;
 let cachedAMS: ReturnType<typeof parseAMSCustomers> | null = null;
+let cachedWinLoss: WinLossRecord[] | null = null;
 
 function getProspects() {
   if (!cachedProspects) cachedProspects = parseAllProspects();
@@ -24,6 +25,11 @@ function getCustomers() {
 function getAMSCustomers() {
   if (!cachedAMS) cachedAMS = parseAMSCustomers();
   return cachedAMS;
+}
+
+function getWinLossData() {
+  if (!cachedWinLoss) cachedWinLoss = parseWinLossData();
+  return cachedWinLoss;
 }
 
 export async function registerRoutes(
@@ -1436,6 +1442,132 @@ Return JSON with these fields:
         },
       };
 
+      const winLossRecords = getWinLossData();
+      const totalLossTCVK = winLossRecords.reduce((s, r) => s + (isNaN(r.tcvK) ? 0 : r.tcvK), 0);
+
+      const lossCategoryMap: Record<string, { count: number; tcvK: number }> = {};
+      const countryLossMap: Record<string, { count: number; tcvK: number }> = {};
+      const lobLossMap: Record<string, { count: number; tcvK: number }> = {};
+      const monthLossMap: Record<string, number> = {};
+      let predictableYes = 0, predictableNo = 0, predictableUnknown = 0;
+
+      for (const r of winLossRecords) {
+        const cat = r.lossCategory || "Unknown";
+        if (!lossCategoryMap[cat]) lossCategoryMap[cat] = { count: 0, tcvK: 0 };
+        lossCategoryMap[cat].count++;
+        lossCategoryMap[cat].tcvK += isNaN(r.tcvK) ? 0 : r.tcvK;
+
+        if (!countryLossMap[r.country]) countryLossMap[r.country] = { count: 0, tcvK: 0 };
+        countryLossMap[r.country].count++;
+        countryLossMap[r.country].tcvK += isNaN(r.tcvK) ? 0 : r.tcvK;
+
+        const lob = r.productCategory || "Other";
+        if (!lobLossMap[lob]) lobLossMap[lob] = { count: 0, tcvK: 0 };
+        lobLossMap[lob].count++;
+        lobLossMap[lob].tcvK += isNaN(r.tcvK) ? 0 : r.tcvK;
+
+        if (r.month && r.month !== "Unknown") {
+          monthLossMap[r.month] = (monthLossMap[r.month] || 0) + 1;
+        }
+
+        const pred = (r.predictable || "").toLowerCase().trim();
+        if (pred === "yes" || pred === "partially predictable" || pred.startsWith("yes")) predictableYes++;
+        else if (pred === "no" || pred === "nope" || pred.startsWith("no")) predictableNo++;
+        else predictableUnknown++;
+      }
+
+      const lossCategories = Object.entries(lossCategoryMap)
+        .map(([category, { count, tcvK }]) => ({
+          category,
+          count,
+          tcvK: Math.round(tcvK),
+          pct: Math.round((count / Math.max(winLossRecords.length, 1)) * 100),
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const countryLosses = Object.entries(countryLossMap)
+        .map(([country, { count, tcvK }]) => ({
+          country,
+          count,
+          tcvM: Math.round(tcvK / 100) / 10,
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const lobLosses = Object.entries(lobLossMap)
+        .map(([lob, { count, tcvK }]) => ({
+          lob,
+          count,
+          tcvM: Math.round(tcvK / 100) / 10,
+          pct: Math.round((count / Math.max(winLossRecords.length, 1)) * 100),
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const postLossTargets = winLossRecords
+        .filter(r => {
+          const pl = (r.postLossOpportunity || "").toLowerCase();
+          return pl.length > 5 && pl !== "n/a" && pl !== "unknown" && !pl.includes("no.") && pl !== "no";
+        })
+        .reduce((acc, r) => {
+          const existing = acc.find(a => a.accountName === r.accountName);
+          if (!existing) {
+            acc.push({
+              accountName: r.accountName,
+              country: r.country,
+              postLossOpportunity: r.postLossOpportunity,
+              originalLOB: r.productCategory,
+              tcvK: Math.round(isNaN(r.tcvK) ? 0 : r.tcvK),
+            });
+          }
+          return acc;
+        }, [] as Array<{ accountName: string; country: string; postLossOpportunity: string; originalLOB: string; tcvK: number }>)
+        .slice(0, 15);
+
+      const pricingLossPct = lossCategories.find(c => c.category === "Pricing")?.pct || 0;
+      const capabilityLossPct = lossCategories.find(c => c.category === "Capability")?.pct || 0;
+      const relationshipLossPct = lossCategories.find(c => c.category === "Relationships")?.pct || 0;
+
+      const gtmImplications: string[] = [];
+      if (pricingLossPct >= 15) {
+        gtmImplications.push(`Pricing is the #1 loss driver (${pricingLossPct}%) → Lead with offshore cost advantage (30-40% savings) in Tier 1 proposals; bundle AMS for total-cost-of-ownership value story`);
+      }
+      if (capabilityLossPct >= 8) {
+        gtmImplications.push(`Capability gaps caused ${capabilityLossPct}% of losses → Invest in local S/4HANA Public Cloud references; build pre-sales accelerators with industry-specific demos`);
+      }
+      if (relationshipLossPct >= 5) {
+        gtmImplications.push(`Relationship-driven losses (${relationshipLossPct}%) → Assign dedicated AEs to top strategic accounts earlier; run quarterly executive engagement cadence`);
+      }
+      if (predictableYes > predictableNo) {
+        const predictablePct = Math.round((predictableYes / Math.max(predictableYes + predictableNo, 1)) * 100);
+        gtmImplications.push(`${predictablePct}% of losses were predictable → Implement deal qualification framework with mandatory go/no-go at discovery stage to reduce resource waste`);
+      }
+      if (postLossTargets.length > 0) {
+        gtmImplications.push(`${postLossTargets.length} lost accounts flagged for AMS/BTP/Data re-engagement — add to nurture campaigns for Q2-Q3 recovery pipeline`);
+      }
+
+      const monthOrder = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
+      const monthlyTrend = monthOrder
+        .filter(m => monthLossMap[m])
+        .map(m => ({ month: m, losses: monthLossMap[m] || 0 }));
+
+      const winLossAnalysis = {
+        totalLosses: winLossRecords.length,
+        totalTCVM: Math.round(totalLossTCVK / 100) / 10,
+        dateRange: "April 2025 – February 2026",
+        countriesAnalyzed: countryLosses.map(c => c.country),
+        lossCategories,
+        countryLosses,
+        lobLosses,
+        predictability: {
+          predictable: predictableYes,
+          notPredictable: predictableNo,
+          unknown: predictableUnknown,
+          predictablePct: Math.round((predictableYes / Math.max(predictableYes + predictableNo, 1)) * 100),
+        },
+        postLossTargets,
+        monthlyTrend,
+        gtmImplications,
+      };
+
       res.json({
         tiers: tierData,
         amsUpsell,
@@ -1446,6 +1578,7 @@ Return JSON with these fields:
         quarterlyWaterfall,
         roi,
         auditSummary,
+        winLossAnalysis,
         summary: {
           totalProspectAccounts: totalProspectAccounts,
           totalAmsAccounts: amsUpsell.totalAccounts,
@@ -1464,7 +1597,7 @@ Return JSON with these fields:
         },
         metadata: {
           generatedAt: new Date().toISOString(),
-          dataSource: `Real prospect data (${totalProspectAccounts} SAP LE accounts + ${amsUpsell.totalAccounts} AMS upsell targets, ${prospects.length - filteredProspects.length} competitors excluded) + market research estimates`,
+          dataSource: `Real prospect data (${totalProspectAccounts} SAP LE accounts + ${amsUpsell.totalAccounts} AMS upsell targets, ${prospects.length - filteredProspects.length} competitors excluded) + ${winLossRecords.length} win/loss records + market research estimates`,
         },
       });
     } catch (e: any) {

@@ -80,6 +80,14 @@ The application is built with a modern web stack:
 - **Frontend**: Rendered below country summary stats in GTM Plan page; AI-related rows highlighted in purple with Sparkles icon; shows demand intensity bar, T1/T2 tactic cards, estimated pipeline per area
 - **AI/Joule Highlight**: AI-First demand area rows use purple border/bg and Sparkles icon to draw attention as #2 demand area (36.9% CAGR)
 
+## Win/Loss Analysis (GTM Plan)
+- **Data Source**: `2025_Losess_APAC_April_to_Feb_*.xlsx` — 3 sheets (Apr-Nov basic, Dec/Jan-Feb rich with loss categories, predictability, competitor info, post-loss opportunities)
+- **Parsing**: `parseWinLossData()` in `parseExcel.ts` normalizes across sheets — country mapping (AU→Australia/NZ, SG→Singapore, etc.), LOB normalization (typo-tolerant), loss category inference from free-text for Sheet 1, explicit categories for Sheets 2-3
+- **Filtering**: Only 4 target countries (SG, MY, ID, AU/NZ) — excludes Thailand and India. TCV values >50K are divided by 1000 to handle mixed unit inconsistencies
+- **Backend**: `winLossAnalysis` object added to `/api/gtm-plan` response containing: lossCategories (ranked by count), countryLosses, lobLosses, predictability stats, postLossTargets (accounts for AMS/BTP re-engagement), monthlyTrend, gtmImplications (auto-generated based on patterns)
+- **Frontend**: Section positioned after Country GTM Plays, before Sales Effort Model. Shows: 4 summary KPI cards, loss category breakdown bars, country loss heatmap, service line losses, post-loss recovery targets table, GTM implications callout box
+- **Key Insight**: Pricing is #1 loss driver (~29%) → offshore cost advantage messaging; 69% of losses were predictable → deal qualification framework needed
+
 ## Scoring & Tiering
 - **SG**: Uses `NTT Urgency` column from source file (Tier 1→Strategic, Tier 2→Growth, Tier 3→Nurture)
 - **ID/MY/AU**: Computed score: MigTarget(+30) + MgdSvc(+18) + SAP IB(+15) + NTTCust(+12) + Rev(0-15 log) + Industry(0-7) + Country(0-3)

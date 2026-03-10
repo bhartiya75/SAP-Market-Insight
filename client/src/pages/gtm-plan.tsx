@@ -13,6 +13,7 @@ import {
   Info, ArrowRight, CheckCircle, Clock, Mail, Phone, Linkedin, Globe,
   Briefcase, UserCheck, UserPlus, Layers, Calendar, Building2, Star,
   Zap, BarChart3, CloudOff, RefreshCw, ShieldCheck, Sparkles,
+  AlertTriangle, Shield, Eye, RotateCcw,
 } from "lucide-react";
 
 function FormulaPopover({ formula, children }: { formula: string; children: React.ReactNode }) {
@@ -155,7 +156,7 @@ export default function GTMPlan() {
 
   if (!data) return null;
 
-  const { tiers, amsUpsell, countryPlays, salesEffort, outreachPlaybook, annualSummary, quarterlyWaterfall, roi, summary } = data;
+  const { tiers, amsUpsell, countryPlays, salesEffort, outreachPlaybook, annualSummary, quarterlyWaterfall, roi, winLossAnalysis, summary } = data;
 
   return (
     <div className="p-6 space-y-8" data-testid="gtm-plan-page">
@@ -679,6 +680,192 @@ export default function GTMPlan() {
           })}
         </div>
       </div>
+
+      {winLossAnalysis && winLossAnalysis.totalLosses > 0 && (() => {
+        const wl = winLossAnalysis;
+        const categoryColors: Record<string, string> = {
+          "Pricing": "bg-red-500",
+          "Capability": "bg-amber-500",
+          "Relationships": "bg-blue-500",
+          "Timeline": "bg-purple-500",
+          "Proposal Quality": "bg-orange-500",
+          "Customer Decision": "bg-slate-400",
+          "Platform Change": "bg-cyan-500",
+          "Capability & Relationships": "bg-amber-400",
+          "Capability & Proposal Quality": "bg-amber-400",
+          "Pricing & Proposal Quality": "bg-red-400",
+          "Pricing & Relationships": "bg-red-400",
+          "Other": "bg-gray-400",
+          "Unknown": "bg-gray-300",
+        };
+        const maxCatCount = Math.max(...wl.lossCategories.map((c: any) => c.count), 1);
+        const knownCategories = wl.lossCategories.filter((c: any) => c.category !== "Unknown");
+        return (
+          <div data-testid="win-loss-analysis-section">
+            <div className="flex items-center gap-2 mb-4">
+              <AlertTriangle className="w-5 h-5 text-amber-500" />
+              <h2 className="text-lg font-medium">Win/Loss Analysis</h2>
+              <Badge variant="outline" className="text-[10px]">{wl.dateRange}</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground mb-4">
+              Analysis of {wl.totalLosses} lost deals across {wl.countriesAnalyzed.length} APAC markets. Understanding why we lose helps sharpen GTM tactics and improve win rates.
+            </p>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              <Card>
+                <CardContent className="p-4 text-center">
+                  <p className="text-[10px] text-muted-foreground">Deals Analyzed</p>
+                  <p className="text-2xl font-bold" data-testid="text-wl-total-losses">{wl.totalLosses}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4 text-center">
+                  <p className="text-[10px] text-muted-foreground">Total TCV Lost</p>
+                  <p className="text-2xl font-bold text-red-600" data-testid="text-wl-tcv">${wl.totalTCVM}M</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4 text-center">
+                  <p className="text-[10px] text-muted-foreground">Predictable Losses</p>
+                  <p className="text-2xl font-bold text-amber-600" data-testid="text-wl-predictable">{wl.predictability.predictablePct}%</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4 text-center">
+                  <p className="text-[10px] text-muted-foreground">Recovery Targets</p>
+                  <p className="text-2xl font-bold text-emerald-600" data-testid="text-wl-recovery">{wl.postLossTargets.length}</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <Card data-testid="card-loss-categories">
+                <CardContent className="p-5">
+                  <h3 className="font-medium text-sm mb-3 flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-muted-foreground" />
+                    Why We Lose — Category Breakdown
+                  </h3>
+                  <div className="space-y-2">
+                    {knownCategories.map((cat: any, ci: number) => (
+                      <div key={cat.category} data-testid={`loss-category-${ci}`}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-medium">{cat.category}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-muted-foreground">{cat.count} deals</span>
+                            <span className="text-xs font-bold">{cat.pct}%</span>
+                          </div>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted overflow-hidden">
+                          <div
+                            className={`h-2 rounded-full ${categoryColors[cat.category] || "bg-gray-400"}`}
+                            style={{ width: `${(cat.count / maxCatCount) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card data-testid="card-country-losses">
+                <CardContent className="p-5">
+                  <h3 className="font-medium text-sm mb-3 flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-muted-foreground" />
+                    Losses by Market
+                  </h3>
+                  <div className="space-y-3">
+                    {wl.countryLosses.map((cl: any, cli: number) => {
+                      const maxCount = Math.max(...wl.countryLosses.map((c: any) => c.count), 1);
+                      return (
+                        <div key={cl.country} data-testid={`country-loss-${cli}`}>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-medium">{cl.country}</span>
+                            <div className="flex items-center gap-3">
+                              <span className="text-[10px] text-muted-foreground">{cl.count} deals</span>
+                              <span className="text-xs font-bold text-red-600">${cl.tcvM}M</span>
+                            </div>
+                          </div>
+                          <div className="h-2 rounded-full bg-muted overflow-hidden">
+                            <div className="h-2 rounded-full bg-red-400" style={{ width: `${(cl.count / maxCount) * 100}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t">
+                    <h4 className="text-xs font-medium mb-2 flex items-center gap-1.5">
+                      <Briefcase className="w-3.5 h-3.5 text-muted-foreground" />
+                      Service Line Losses
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      {wl.lobLosses.slice(0, 6).map((lob: any, li: number) => (
+                        <div key={lob.lob} className="flex items-center justify-between p-2 rounded bg-muted/50" data-testid={`lob-loss-${li}`}>
+                          <span className="text-[10px]">{lob.lob}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-muted-foreground">{lob.count}</span>
+                            <span className="text-[10px] font-bold">{lob.pct}%</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {wl.postLossTargets.length > 0 && (
+              <Card className="mb-4" data-testid="card-post-loss-recovery">
+                <CardContent className="p-5">
+                  <h3 className="font-medium text-sm mb-3 flex items-center gap-2">
+                    <RotateCcw className="w-4 h-4 text-emerald-500" />
+                    Post-Loss Recovery Targets
+                    <Badge variant="outline" className="text-[10px]">{wl.postLossTargets.length} accounts</Badge>
+                  </h3>
+                  <p className="text-xs text-muted-foreground mb-3">
+                    These accounts were lost on consulting/implementation but can be re-engaged for AMS, BTP, Data, or other services.
+                  </p>
+                  <div className="space-y-2">
+                    {wl.postLossTargets.map((t: any, ti: number) => (
+                      <div key={ti} className="flex items-center justify-between py-2 px-3 rounded bg-emerald-50/50 dark:bg-emerald-900/10 border border-emerald-100 dark:border-emerald-900/30" data-testid={`recovery-target-${ti}`}>
+                        <div>
+                          <span className="text-xs font-medium">{t.accountName}</span>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <Badge variant="outline" className="text-[9px] h-4">{t.country}</Badge>
+                            <span className="text-[10px] text-muted-foreground">Lost: {t.originalLOB}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[10px] text-muted-foreground max-w-[200px] truncate">{t.postLossOpportunity}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {wl.gtmImplications.length > 0 && (
+              <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/30 dark:bg-amber-900/10" data-testid="card-gtm-implications">
+                <CardContent className="p-5">
+                  <h3 className="font-medium text-sm mb-3 flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-amber-600" />
+                    GTM Implications
+                  </h3>
+                  <div className="space-y-2">
+                    {wl.gtmImplications.map((imp: string, ii: number) => (
+                      <div key={ii} className="flex items-start gap-2 text-xs" data-testid={`gtm-implication-${ii}`}>
+                        <ArrowRight className="w-3.5 h-3.5 text-amber-600 mt-0.5 shrink-0" />
+                        <p className="text-muted-foreground">{imp}</p>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        );
+      })()}
 
       <div>
         <div className="flex items-center gap-2 mb-4">

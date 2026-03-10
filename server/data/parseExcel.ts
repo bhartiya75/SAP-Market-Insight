@@ -445,6 +445,166 @@ function parseUniqueCustomerSlide(texts: string[]): AMSCustomerRecord[] {
   return records;
 }
 
+export interface WinLossRecord {
+  accountName: string;
+  country: string;
+  productCategory: string;
+  tcvK: number;
+  lossReason: string;
+  lossCategory: string;
+  predictable: string;
+  competitorDifferentiator: string;
+  earlySignals: string;
+  postLossOpportunity: string;
+  month: string;
+  opportunityName: string;
+}
+
+function normalizeCountry(raw: string): string {
+  const s = (raw || "").trim().toLowerCase();
+  if (s.includes("australia") || s === "australia au") return "Australia/NZ";
+  if (s.includes("singapore") || s === "singapore sg") return "Singapore";
+  if (s.includes("malaysia") || s === "malaysia my") return "Malaysia";
+  if (s.includes("indonesia") || s === "indonesia id") return "Indonesia";
+  return raw.trim();
+}
+
+function normalizeLOB(raw: string): string {
+  const s = (raw || "").trim().toLowerCase();
+  if (s.includes("consult") || s.includes("consut")) return "Consulting";
+  if (s.includes("ams") || s.includes("application management") || s.includes("application support")) return "AMS";
+  if (s.includes("cloud") || s.includes("pvt cloud") || s.includes("managed cloud")) return "Cloud";
+  if (s.includes("licens") || s.includes("sap lic")) return "Licenses";
+  if (s.includes("maintenance")) return "Maintenance";
+  if (s.includes("solution")) return "Consulting";
+  return "Other";
+}
+
+function normalizeLossCategory(raw: string): string {
+  const s = (raw || "").trim().toLowerCase();
+  if (s.includes("pricing") || s.includes("price") || s === "lost due to price") return "Pricing";
+  if (s.includes("capability") && s.includes("relationship")) return "Capability & Relationships";
+  if (s.includes("capability") && s.includes("proposal")) return "Capability & Proposal Quality";
+  if (s.includes("proposal") && s.includes("price")) return "Pricing & Proposal Quality";
+  if (s.includes("pricing") && s.includes("relationship")) return "Pricing & Relationships";
+  if (s.includes("capability") || s.includes("referenceab")) return "Capability";
+  if (s.includes("relationship")) return "Relationships";
+  if (s.includes("proposal")) return "Proposal Quality";
+  if (s.includes("timeline")) return "Timeline";
+  if (s.includes("platform") || s.includes("microsoft")) return "Platform Change";
+  if (s.includes("did nothing") || s.includes("customer change") || s.includes("customer decision")) return "Customer Decision";
+  if (s === "no" || s === "n/a" || s === "na" || s === "unknown" || s === "" || s === "unknown at this stage") return "Unknown";
+  return "Other";
+}
+
+function inferLossCategoryFromReason(reason: string): string {
+  const s = reason.toLowerCase();
+  if (s.includes("price") || s.includes("cost") || s.includes("budget") || s.includes("cheaper") || s.includes("expensive")) return "Pricing";
+  if (s.includes("capability") || s.includes("referenc") || s.includes("expertise") || s.includes("demonstrat") || s.includes("skill")) return "Capability";
+  if (s.includes("relationship") || s.includes("incumbent") || s.includes("existing partner") || s.includes("preferred vendor")) return "Relationships";
+  if (s.includes("timeline") || s.includes("timing") || s.includes("delay") || s.includes("misaligned")) return "Timeline";
+  if (s.includes("proposal") || s.includes("rfp") || s.includes("bid")) return "Proposal Quality";
+  if (s.includes("procurement") || s.includes("different approach") || s.includes("decided to") || s.includes("not approved") || s.includes("internal") || s.includes("scope")) return "Customer Decision";
+  if (s.length > 10) return "Other";
+  return "Unknown";
+}
+
+function parseMonthFromDate(val: any): string {
+  if (!val) return "Unknown";
+  const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  if (typeof val === "number") {
+    const d = new Date((val - 25569) * 86400 * 1000);
+    const m = d.getMonth();
+    return m >= 0 && m < 12 ? monthNames[m] : "Unknown";
+  }
+  if (typeof val === "string") {
+    const s = val.toLowerCase().trim();
+    const fullMonths = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+    for (let i = 0; i < fullMonths.length; i++) {
+      if (s.includes(fullMonths[i].substring(0, 3))) return monthNames[i];
+    }
+    const dateMatch = s.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/);
+    if (dateMatch) {
+      const m = parseInt(dateMatch[2]) - 1;
+      if (m >= 0 && m < 12) return monthNames[m];
+    }
+    const isoMatch = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+      const m = parseInt(isoMatch[2]) - 1;
+      if (m >= 0 && m < 12) return monthNames[m];
+    }
+  }
+  return "Unknown";
+}
+
+const TARGET_COUNTRIES = ["Australia/NZ", "Singapore", "Malaysia", "Indonesia"];
+
+export function parseWinLossData(): WinLossRecord[] {
+  const basePath = path.resolve(process.cwd(), "attached_assets");
+  const fileName = fs.readdirSync(basePath).find(f => f.startsWith("2025_Losess_APAC"));
+  if (!fileName) {
+    console.error("Win/Loss Excel file not found");
+    return [];
+  }
+  const wb = readFile(path.join(basePath, fileName));
+  const records: WinLossRecord[] = [];
+
+  const sheet1 = wb.Sheets[wb.SheetNames[0]];
+  if (sheet1) {
+    const d1 = xlsxUtils.sheet_to_json(sheet1) as any[];
+    for (const r of d1) {
+      const country = normalizeCountry(r["Sales organization "] || r["Sales Organization"] || "");
+      if (!TARGET_COUNTRIES.includes(country)) continue;
+      const tcvRaw = r["TCV [USD'k]"] || r["TCV * 1,000"] || 0;
+      const tcvK = typeof tcvRaw === "number" ? tcvRaw : parseFloat(String(tcvRaw).replace(/[^0-9.-]/g, "")) || 0;
+      const reasonText = (r["Primary Reason for Loss [Brief 2-3 lines]"] || "").toString().trim();
+      const inferredCategory = inferLossCategoryFromReason(reasonText);
+      records.push({
+        accountName: (r["Account Name"] || r["Account"] || "").trim(),
+        country,
+        productCategory: normalizeLOB(r["Product Category [LOB]"] || r["Product Category ID"] || ""),
+        tcvK: tcvK > 50000 ? tcvK / 1000 : tcvK,
+        lossReason: reasonText,
+        lossCategory: inferredCategory,
+        predictable: "Unknown",
+        competitorDifferentiator: "",
+        earlySignals: "",
+        postLossOpportunity: "",
+        month: (r["Month "] || r["Month"] || "").toString().trim().substring(0, 3) || "Unknown",
+        opportunityName: (r["Opportunity Brief"] || "").toString().trim(),
+      });
+    }
+  }
+
+  for (let si = 1; si < wb.SheetNames.length; si++) {
+    const ws = wb.Sheets[wb.SheetNames[si]];
+    if (!ws) continue;
+    const data = xlsxUtils.sheet_to_json(ws) as any[];
+    for (const r of data) {
+      const country = normalizeCountry(r["Country"] || r["Sales Organization"] || "");
+      if (!TARGET_COUNTRIES.includes(country)) continue;
+      const tcvRaw = r["* TCV 1,000"] || r["TCV * 1,000"] || 0;
+      const tcvK = typeof tcvRaw === "number" ? tcvRaw : parseFloat(String(tcvRaw).replace(/[^0-9.-]/g, "")) || 0;
+      records.push({
+        accountName: (r["Account"] || r["Account Name"] || "").trim(),
+        country,
+        productCategory: normalizeLOB(r["Product Category ID"] || r["Product Category [LOB]"] || ""),
+        tcvK,
+        lossReason: (r["What were the primary reasons for loss?"] || "").toString().trim(),
+        lossCategory: normalizeLossCategory(r["Did we lose on: Pricing, Capability, Relationships, Timeline, Proposal quality"] || ""),
+        predictable: (r["Was the loss predictable?"] || "Unknown").toString().trim(),
+        competitorDifferentiator: (r["What did the competitor offer differently?"] || "").toString().trim(),
+        earlySignals: (r["What early signals should we look for in the future?"] || "").toString().trim(),
+        postLossOpportunity: (r["Can we position AMS, BTP, Data or other services post-loss?"] || "").toString().trim(),
+        month: parseMonthFromDate(r["Close date "] || r["Close Date"] || ""),
+        opportunityName: (r["Opportunity ID"] || "").toString().trim(),
+      });
+    }
+  }
+
+  return records;
+}
+
 export function parseAMSCustomers(): AMSCustomerRecord[] {
   const basePath = path.resolve(process.cwd(), "attached_assets");
   const filePath = path.join(basePath, "NTT_AMS_Customer_GTM_Motion_1773041158405.pptx");
