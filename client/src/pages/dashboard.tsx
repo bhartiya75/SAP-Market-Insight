@@ -595,11 +595,6 @@ export default function Dashboard() {
                   <p className="text-[10px] text-muted-foreground">3Y: {gtmSummary.roi3YPct}%</p>
                 </div>
               </div>
-              <div className="mt-3 p-2 rounded bg-muted/30 text-center">
-                <p className="text-xs text-muted-foreground">
-                  {gtmSummary.competitorsExcluded} competitor accounts excluded · SAP install base only · NTT FY starts April
-                </p>
-              </div>
             </CardContent>
           </Card>
         </div>

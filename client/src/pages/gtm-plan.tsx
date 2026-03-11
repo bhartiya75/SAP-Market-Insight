@@ -164,9 +164,6 @@ export default function GTMPlan() {
         <h1 className="text-2xl font-semibold tracking-tight" data-testid="text-page-title">Go-to-Market Plan</h1>
         <p className="text-sm text-muted-foreground mt-1">
           How NTT DATA captures the $447.9M influenceable SAP services revenue — account tiering, AMS upsell, country plays, sales effort, and outreach playbook
-          {summary.competitorsExcluded > 0 && (
-            <span className="ml-2 text-xs text-amber-600">({summary.competitorsExcluded} IT competitors excluded)</span>
-          )}
         </p>
       </div>
 
