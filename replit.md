@@ -88,6 +88,14 @@ The application is built with a modern web stack:
 - **Frontend**: Section positioned after Country GTM Plays, before Sales Effort Model. Shows: 4 summary KPI cards, loss category breakdown bars, country loss heatmap, service line losses, post-loss recovery targets table, GTM implications callout box
 - **Key Insight**: Pricing is #1 loss driver (~29%) → offshore cost advantage messaging; 69% of losses were predictable → deal qualification framework needed
 
+## PowerPoint Export
+- **Endpoint**: `GET /api/export-ppt` — generates a full .pptx presentation with all dashboard data
+- **Library**: `pptxgenjs` for server-side PPT generation
+- **Generator**: `server/generatePpt.ts` — takes data from all 4 API endpoints and builds ~20 slides
+- **Slides**: Title, Company Snapshot, Market Opportunity Funnel, CSI Scores, Country Landscape, 3-Year Revenue & Investment, Industry Strength, Competitive Positioning, AI Platform, Strategic Focus, Demand Radar, Country Market Sizing, Account Tiering, AMS Upsell, Country GTM Plays (1 per country), Win/Loss Analysis, Sales Effort, 3-Year Roadmap, ROI Summary
+- **Download Button**: Sidebar footer — "Download Presentation" button triggers file download
+- **Brand Colors**: NTT Blue (#003087), Green accent (#00A651)
+
 ## Scoring & Tiering
 - **SG**: Uses `NTT Urgency` column from source file (Tier 1→Strategic, Tier 2→Growth, Tier 3→Nurture)
 - **ID/MY/AU**: Computed score: MigTarget(+30) + MgdSvc(+18) + SAP IB(+15) + NTTCust(+12) + Rev(0-15 log) + Industry(0-7) + Country(0-3)

@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { parseAllProspects, parseNTTCustomers, parseAMSCustomers, parseWinLossData, generateAnalytics } from "./data/parseExcel";
 import type { ProspectRecord, CustomerRecord, AMSCustomerRecord, WinLossRecord } from "./data/parseExcel";
 import OpenAI from "openai";
+import { generatePptx } from "./generatePpt";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const insightsCache = new Map<string, any>();
@@ -2501,6 +2502,35 @@ Return JSON with these fields:
         },
       });
     } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/export-ppt", async (_req, res) => {
+    try {
+      const baseUrl = `http://localhost:${process.env.PORT || 5000}`;
+
+      const fetchJson = async (path: string) => {
+        const r = await fetch(`${baseUrl}${path}`);
+        if (!r.ok) throw new Error(`Failed to fetch ${path}: ${r.status}`);
+        return r.json();
+      };
+
+      const [execData, capData, capAnalysis, marketData, gtmData] = await Promise.all([
+        fetchJson("/api/executive-summary"),
+        fetchJson("/api/capabilities"),
+        fetchJson("/api/capabilities/analysis"),
+        fetchJson("/api/market-analysis"),
+        fetchJson("/api/gtm-plan"),
+      ]);
+
+      const buffer = await generatePptx(execData, capData, capAnalysis, marketData, gtmData);
+
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+      res.setHeader("Content-Disposition", "attachment; filename=NTT_DATA_SAP_Market_Analysis.pptx");
+      res.send(buffer);
+    } catch (e: any) {
+      console.error("PPT generation error:", e);
       res.status(500).json({ error: e.message });
     }
   });
