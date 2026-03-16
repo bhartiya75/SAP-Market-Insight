@@ -5,7 +5,9 @@ import type { ProspectRecord, CustomerRecord, AMSCustomerRecord, WinLossRecord }
 import OpenAI from "openai";
 import { generatePptx } from "./generatePpt";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 const insightsCache = new Map<string, any>();
 
 let cachedProspects: ReturnType<typeof parseAllProspects> | null = null;
@@ -208,6 +210,10 @@ export async function registerRoutes(
       const contextInfo = context === "ams"
         ? `This is an existing NTT DATA AMS (Application Management Services) customer. ${segment ? `Segment: ${segment}.` : ""} ${contractValue ? `AMS contract value: €${contractValue.toLocaleString()}.` : ""} ${cloudStatus ? `Cloud migration status: ${cloudStatus}.` : ""} Country: ${country || "APAC"}.`
         : `This is an existing NTT DATA SAP customer. Industry: ${industry || "unknown"}. Revenue: ${revenueStr}. Employees: ${employees || "unknown"}. Location: ${country || "APAC"}.`;
+
+      if (!openai) {
+        return res.status(503).json({ error: "OpenAI API key not configured" });
+      }
 
       const completion = await openai.chat.completions.create({
         model: "gpt-4o-mini",
